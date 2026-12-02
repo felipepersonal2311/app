@@ -1,0 +1,50 @@
+{
+  "titulo": "Treino de *peito, ombro e tríceps*",
+  "subtitulo": "EM 30 MINUTOS",
+  "trechos": [
+    {
+      "video": "brutos/treino-peito/c1.mp4", "de": 6.0, "dur": 4.6, "titulo": true,
+      "legenda": "Treino de *peito, ombro e tríceps* em *30 minutos*. Salva esse!"
+    },
+    {
+      "video": "brutos/treino-peito/c1.mp4", "de": 10.6, "dur": 4.6,
+      "numero": 1, "nome": "Supino inclinado c/ halteres", "series": "4 × 10 a 6", "descanso": "Descanso 1:30",
+      "legenda": "Começa com *supino inclinado*, 4 séries de 10 a 6."
+    },
+    {
+      "video": "brutos/treino-peito/c2.mp4", "de": 3.0, "dur": 4.6, "biset": true,
+      "numero": 2, "nome": "Supino na máquina", "series": "3 × 12 a 8", "descanso": "Sem descanso → próximo",
+      "legenda": "Depois um *bi-set*: supino na máquina, 3 de 12 a 8…"
+    },
+    {
+      "video": "brutos/treino-peito/c3.mp4", "de": 2.4, "dur": 4.2, "biset": true,
+      "numero": 3, "nome": "Elevação lateral", "series": "3 × 15 a 12", "descanso": "Descanso 1:00",
+      "legenda": "…direto pra *elevação lateral*, 3 de 15 a 12."
+    },
+    {
+      "video": "brutos/treino-peito/c4.mp4", "de": 10.0, "dur": 4.0,
+      "numero": 4, "nome": "Desenvolvimento c/ halteres", "series": "3 × 12 a 8", "descanso": "Descanso 1:00",
+      "legenda": "*Desenvolvimento* com halteres, 3 de 12 a 8."
+    },
+    {
+      "video": "brutos/treino-peito/c5.mp4", "de": 8.0, "dur": 3.4, "biset": true,
+      "numero": 5, "nome": "Tríceps na corda", "series": "3 × 15 a 10", "descanso": "Sem descanso → próximo",
+      "legenda": "Outro *bi-set*: tríceps na corda…"
+    },
+    {
+      "video": "brutos/treino-peito/c6.mp4", "de": 10.0, "dur": 4.2, "biset": true,
+      "numero": 6, "nome": "Francês na polia", "series": "3 × 15 a 10", "descanso": "Descanso 1:00",
+      "legenda": "…e *francês na polia*, 3 de 15 a 10."
+    },
+    {
+      "video": "brutos/treino-peito/c6.mp4", "de": 14.2, "dur": 6.0, "resumo": true,
+      "legenda": "*30 minutos.* Quer um treino assim, montado pra você? *Me chama no direct.*"
+    }
+  ],
+  "resumo": [
+    { "nome": "Supino inclinado", "series": "4 × 10-6", "descanso": "1:30" },
+    { "nome": "Supino máquina + Elev. lateral", "series": "3 × bi-set", "descanso": "1:00" },
+    { "nome": "Desenvolvimento", "series": "3 × 12-8", "descanso": "1:00" },
+    { "nome": "Tríceps corda + Francês", "series": "3 × bi-set", "descanso": "1:00" }
+  ]
+}
