@@ -34,7 +34,7 @@ type Congela = {
   zoom: { x: number; y: number; escala: number };
   regiao: string; // path SVG (coordenadas do quadro 1080x1920)
 };
-type Corte = { ini: number; dur: number; de?: number; congela?: Congela; zoom?: [number, number] };
+type Corte = { ini: number; dur: number; de?: number; congela?: Congela; zoom?: [number, number]; troca?: boolean };
 
 const ERRADO: Congela = {
   img: "afundo/congela-errado.png",
@@ -57,15 +57,16 @@ const CERTO: Congela = {
 
 // Cortes e ordem iguais à versão anterior; congelamentos de 1 s no ponto mais baixo do afundo
 const CORTES: Corte[] = [
-  // Bloco 1 (gancho, 0–8 s): alterna conforme a frase
+  // Bloco 1 (gancho, 0–8 s): alterna conforme a frase. Cada troca entra na mesma fase do
+  // movimento do trecho anterior (mesma altura do tronco e mesma direção), medida quadro a quadro.
   { ini: 0.0, dur: 1.4, de: 33.0 },
-  { ini: 1.4, dur: 0.8, de: 12.0 },
-  { ini: 2.2, dur: 1.0, de: 34.4 },
-  { ini: 3.2, dur: 0.6, de: 12.8 },
-  { ini: 3.8, dur: 0.8, de: 13.4 },
-  { ini: 4.6, dur: 0.8, de: 36.4 },
-  { ini: 5.4, dur: 1.3, de: 14.2 },
-  { ini: 6.7, dur: 1.3, de: 37.2 },
+  { ini: 1.4, dur: 0.8, de: 15.0, troca: true },
+  { ini: 2.2, dur: 1.0, de: 38.17, troca: true },
+  { ini: 3.2, dur: 0.6, de: 10.47, troca: true },
+  { ini: 3.8, dur: 0.8, de: 11.07 },
+  { ini: 4.6, dur: 0.8, de: 35.97, troca: true },
+  { ini: 5.4, dur: 1.3, de: 12.63, troca: true },
+  { ini: 6.7, dur: 1.3, de: 31.07, troca: true },
   // Bloco 2 (errado, 8–17 s): trecho 8–17 s com congelamento em 11,7 s
   { ini: 8.0, dur: 3.7, de: 8.0 },
   { ini: 11.7, dur: 1.0, congela: ERRADO },
@@ -158,8 +159,10 @@ const Clip: React.FC<{ c: Corte; d: number }> = ({ c, d }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const z = c.zoom ? interpolate(frame, [0, d], c.zoom, { ...clamp }) : 1;
+  // troca no gancho: zoom bem rápido (0,2 s) entrando, sem fade
+  const zt = c.troca ? interpolate(frame, [0, Math.round(fps * 0.2)], [1.1, 1], { easing: theme.ease.out, ...clamp }) : 1;
   return (
-    <AbsoluteFill style={{ transform: `scale(${z})`, transformOrigin: "50% 45%" }}>
+    <AbsoluteFill style={{ transform: `scale(${z * zt})`, transformOrigin: "50% 45%" }}>
       <OffthreadVideo src={staticFile(VIDEO)} trimBefore={Math.round((c.de ?? 0) * fps)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     </AbsoluteFill>
   );
