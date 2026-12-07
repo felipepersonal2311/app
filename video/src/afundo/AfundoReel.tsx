@@ -20,13 +20,13 @@ import { clamp, theme } from "../theme";
 // o Felipe narra lendo a legenda e depois a narração é sincronizada.
 const VIDEO = "brutos/afundo.mp4";
 const AMARELO = "#FFD400";
-const VERMELHO = "#E8343A";
-const VERDE = "#1FA855";
+export const VERMELHO = "#E8343A";
+export const VERDE = "#1FA855";
 const CAIXA = "rgba(0,0,0,0.62)";
 const sans = theme.fonts.apoio;
 const TOPO_LEGENDA = 1385; // abaixo dos pés (y ≈ 1310) e acima da interface do Instagram
 
-type Congela = {
+export type Congela = {
   img: string;
   cor: string;
   selo: string;
@@ -34,9 +34,9 @@ type Congela = {
   zoom: { x: number; y: number; escala: number };
   regiao: string; // path SVG (coordenadas do quadro 1080x1920)
 };
-type Corte = { ini: number; dur: number; de?: number; congela?: Congela; zoom?: [number, number]; troca?: boolean };
+export type Corte = { ini: number; dur: number; de?: number; congela?: Congela; zoom?: [number, number]; troca?: boolean };
 
-const ERRADO: Congela = {
+export const ERRADO: Congela = {
   img: "afundo/congela-errado.png",
   cor: VERMELHO,
   selo: "Errado para o glúteo",
@@ -45,7 +45,7 @@ const ERRADO: Congela = {
   // glúteo + coxa da frente
   regiao: "M 40 965 C 70 905 160 895 300 900 C 400 902 470 915 525 975 C 545 1030 535 1095 470 1115 C 380 1120 300 1090 200 1075 C 120 1065 55 1040 40 965 Z",
 };
-const CERTO: Congela = {
+export const CERTO: Congela = {
   img: "afundo/congela-certo.png",
   cor: VERDE,
   selo: "Certo para o glúteo",
@@ -155,7 +155,7 @@ const Destacado: React.FC<{ texto: string }> = ({ texto }) => (
   </>
 );
 
-const Clip: React.FC<{ c: Corte; d: number }> = ({ c, d }) => {
+export const Clip: React.FC<{ c: Corte; d: number }> = ({ c, d }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const z = c.zoom ? interpolate(frame, [0, d], c.zoom, { ...clamp }) : 1;
@@ -169,7 +169,7 @@ const Clip: React.FC<{ c: Corte; d: number }> = ({ c, d }) => {
 };
 
 // Imagem congelada com zoom leve no quadril/perna e região destacada semitransparente
-const Congelado: React.FC<{ k: Congela; d: number }> = ({ k, d }) => {
+export const Congelado: React.FC<{ k: Congela; d: number }> = ({ k, d }) => {
   const frame = useCurrentFrame();
   const z = interpolate(frame, [0, 8, d - 6, d], [1, k.zoom.escala, k.zoom.escala, 1], { easing: theme.ease.inOut, ...clamp });
   const a = interpolate(frame, [2, 8, d - 6, d], [0, 1, 1, 0], { ...clamp });
@@ -188,7 +188,7 @@ const Congelado: React.FC<{ k: Congela; d: number }> = ({ k, d }) => {
   );
 };
 
-const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = ({ cor, texto, icone }) => {
+export const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = ({ cor, texto, icone }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame, fps, config: theme.spring.bouncy });
@@ -225,7 +225,7 @@ const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = ({ cor,
   );
 };
 
-const Frase: React.FC<{ texto: string }> = ({ texto }) => {
+export const Frase: React.FC<{ texto: string }> = ({ texto }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame, fps, config: theme.spring.smooth });
