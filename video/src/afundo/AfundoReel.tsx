@@ -4,6 +4,7 @@ import {
   Audio,
   continueRender,
   delayRender,
+  Img,
   interpolate,
   OffthreadVideo,
   Sequence,
@@ -21,58 +22,93 @@ const VIDEO = "brutos/afundo.mp4";
 const AMARELO = "#FFD400";
 const VERMELHO = "#E8343A";
 const VERDE = "#1FA855";
-const CAIXA = "rgba(0,0,0,0.66)";
+const CAIXA = "rgba(0,0,0,0.62)";
 const sans = theme.fonts.apoio;
+const TOPO_LEGENDA = 1385; // abaixo dos pés (y ≈ 1310) e acima da interface do Instagram
 
-type Tipo = "aberto" | "fechado";
-type Corte = { ini: number; dur: number; de: number; tipo: Tipo; etiqueta?: boolean; zoom?: [number, number] };
+type Congela = {
+  img: string;
+  cor: string;
+  selo: string;
+  som: string;
+  zoom: { x: number; y: number; escala: number };
+  regiao: string; // path SVG (coordenadas do quadro 1080x1920)
+};
+type Corte = { ini: number; dur: number; de?: number; congela?: Congela; zoom?: [number, number] };
 
-// Linha do tempo das imagens (segundos no vídeo final → trecho do bruto)
+const ERRADO: Congela = {
+  img: "afundo/congela-errado.png",
+  cor: VERMELHO,
+  selo: "Errado para o glúteo",
+  som: "sfx/erro.wav",
+  zoom: { x: 330, y: 1100, escala: 1.18 },
+  // glúteo + coxa da frente
+  regiao: "M 40 965 C 70 905 160 895 300 900 C 400 902 470 915 525 975 C 545 1030 535 1095 470 1115 C 380 1120 300 1090 200 1075 C 120 1065 55 1040 40 965 Z",
+};
+const CERTO: Congela = {
+  img: "afundo/congela-certo.png",
+  cor: VERDE,
+  selo: "Certo para o glúteo",
+  som: "sfx/ok.wav",
+  zoom: { x: 520, y: 1100, escala: 1.18 },
+  // glúteo
+  regiao: "M 470 885 C 540 860 615 870 650 945 C 670 1010 650 1090 590 1118 C 530 1130 480 1095 462 1030 C 450 975 450 915 470 885 Z",
+};
+
+// Cortes e ordem iguais à versão anterior; congelamentos de 1 s no ponto mais baixo do afundo
 const CORTES: Corte[] = [
   // Bloco 1 (gancho, 0–8 s): alterna conforme a frase
-  { ini: 0.0, dur: 1.4, de: 33.0, tipo: "aberto", etiqueta: true },
-  { ini: 1.4, dur: 0.8, de: 12.0, tipo: "fechado", etiqueta: true },
-  { ini: 2.2, dur: 1.0, de: 34.4, tipo: "aberto", etiqueta: true },
-  { ini: 3.2, dur: 0.6, de: 12.8, tipo: "fechado", etiqueta: true },
-  { ini: 3.8, dur: 0.8, de: 13.4, tipo: "fechado", etiqueta: true },
-  { ini: 4.6, dur: 0.8, de: 36.4, tipo: "aberto", etiqueta: true },
-  { ini: 5.4, dur: 1.3, de: 14.2, tipo: "fechado", etiqueta: true },
-  { ini: 6.7, dur: 1.3, de: 37.2, tipo: "aberto", etiqueta: true },
-  // Bloco 2 (errado, 8–17 s): fechado e ereto, trecho 8–17 s
-  { ini: 8.0, dur: 9.0, de: 8.0, tipo: "fechado" },
-  // Bloco 3 (certo, 17–29 s): aberto e inclinado, trecho 30–41 s
-  { ini: 17.0, dur: 12.0, de: 29.6, tipo: "aberto" },
-  // Blocos 4 e 5 (29–50 s): continua aberto e inclinado, repetindo o trecho em movimento
-  { ini: 29.0, dur: 11.0, de: 30.4, tipo: "aberto", zoom: [1.04, 1.08] },
-  { ini: 40.0, dur: 10.0, de: 31.0, tipo: "aberto", zoom: [1.0, 1.1] },
+  { ini: 0.0, dur: 1.4, de: 33.0 },
+  { ini: 1.4, dur: 0.8, de: 12.0 },
+  { ini: 2.2, dur: 1.0, de: 34.4 },
+  { ini: 3.2, dur: 0.6, de: 12.8 },
+  { ini: 3.8, dur: 0.8, de: 13.4 },
+  { ini: 4.6, dur: 0.8, de: 36.4 },
+  { ini: 5.4, dur: 1.3, de: 14.2 },
+  { ini: 6.7, dur: 1.3, de: 37.2 },
+  // Bloco 2 (errado, 8–17 s): trecho 8–17 s com congelamento em 11,7 s
+  { ini: 8.0, dur: 3.7, de: 8.0 },
+  { ini: 11.7, dur: 1.0, congela: ERRADO },
+  { ini: 12.7, dur: 4.3, de: 11.7 },
+  // Bloco 3 (certo, 17–29 s): trecho 30–41 s com congelamento em 38,3 s
+  { ini: 17.0, dur: 8.7, de: 29.6 },
+  { ini: 25.7, dur: 1.0, congela: CERTO },
+  { ini: 26.7, dur: 2.3, de: 38.3 },
+  // Blocos 4 e 5 (29–50 s): continua aberto e inclinado
+  { ini: 29.0, dur: 11.0, de: 30.4, zoom: [1.02, 1.05] },
+  { ini: 40.0, dur: 10.0, de: 31.0, zoom: [1.0, 1.05] },
 ];
 export const AFUNDO_DURACAO = 50 * 30;
 
-// Legendas: uma frase por vez, tempo proporcional ao tamanho da frase dentro de cada bloco
+// Legendas: frases curtas, no máximo 2 linhas; tempo proporcional ao tamanho dentro de cada bloco
 const BLOCOS: { ini: number; dur: number; frases: string[] }[] = [
   {
     ini: 0,
     dur: 8,
     frases: [
-      "Afundo com *base aberta* ou *fechada*, corpo *inclinado* ou *ereto*: qual pega mais *glúteo*?",
-      "Fica até o final que eu te mostro a diferença.",
+      "Afundo com base *aberta* ou *fechada*,",
+      "corpo *inclinado* ou *ereto*:",
+      "qual pega mais *glúteo*?",
+      "Fica até o final que eu te mostro a *diferença*.",
     ],
   },
   {
     ini: 8,
     dur: 9,
     frases: [
-      "Aqui, base fechada e corpo ereto.",
+      "Aqui, base *fechada* e corpo ereto.",
       "Esse é o *errado* para o glúteo.",
-      "Quem trabalha mais é a *perna da frente*, e o glúteo alonga menos.",
+      "Quem trabalha mais é a *perna* da frente,",
+      "e o glúteo *alonga menos*.",
     ],
   },
   {
     ini: 17,
     dur: 12,
     frases: [
-      "Agora *base aberta* e *tronco inclinado* para frente, descendo com controle.",
-      "O quadril flexiona mais e o *glúteo alonga mais*.",
+      "Agora base *aberta* e tronco *inclinado* para frente,",
+      "descendo com *controle*.",
+      "O quadril flexiona mais e o glúteo *alonga mais*.",
       "Esse é o *certo*, é essa versão que pega mais glúteo.",
     ],
   },
@@ -80,23 +116,28 @@ const BLOCOS: { ini: number; dur: number; frases: string[] }[] = [
     ini: 29,
     dur: 12,
     frases: [
-      "E não precisa de *uma hora e meia* de treino.",
-      "Um afundo bem feito, no lugar certo do seu treino de perna e glúteo, vale mais do que *três exercícios* feitos de qualquer jeito.",
+      "E não precisa de uma hora e meia de *treino*.",
+      "Um afundo *bem feito*, no lugar certo do seu treino de perna e glúteo,",
+      "vale mais do que *três exercícios* feitos de qualquer jeito.",
     ],
   },
   {
+    // termina em 49 s: o último segundo fica só com "Comenta MÉTODO" grande
     ini: 41,
-    dur: 9,
+    dur: 8,
     frases: [
-      "Para ter barriga, pernas e glúteos definidos, treinando apenas *40 minutos* por dia, comenta *MÉTODO* que eu te mando no direct como funciona.",
+      "Para ter barriga, pernas e glúteos *definidos*,",
+      "treinando apenas *40 minutos* por dia,",
+      "comenta *MÉTODO* que eu te mando no direct como funciona.",
     ],
   },
 ];
 const FRASES = BLOCOS.flatMap((b) => {
-  const total = b.frases.reduce((s, f) => s + f.replace(/\*/g, "").length, 0);
+  const tam = (f: string) => f.replace(/\*/g, "").length;
+  const total = b.frases.reduce((s, f) => s + tam(f), 0);
   let t = b.ini;
   return b.frases.map((f) => {
-    const d = (b.dur * f.replace(/\*/g, "").length) / total;
+    const d = (b.dur * tam(f)) / total;
     const r = { texto: f, ini: t, dur: d };
     t += d;
     return r;
@@ -119,89 +160,65 @@ const Clip: React.FC<{ c: Corte; d: number }> = ({ c, d }) => {
   const z = c.zoom ? interpolate(frame, [0, d], c.zoom, { ...clamp }) : 1;
   return (
     <AbsoluteFill style={{ transform: `scale(${z})`, transformOrigin: "50% 45%" }}>
-      <OffthreadVideo src={staticFile(VIDEO)} trimBefore={Math.round(c.de * fps)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      <OffthreadVideo src={staticFile(VIDEO)} trimBefore={Math.round((c.de ?? 0) * fps)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     </AbsoluteFill>
   );
 };
 
-const Etiqueta: React.FC<{ tipo: Tipo }> = ({ tipo }) => {
+// Imagem congelada com zoom leve no quadril/perna e região destacada semitransparente
+const Congelado: React.FC<{ k: Congela; d: number }> = ({ k, d }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = spring({ frame, fps, config: theme.spring.snappy });
-  const texto = tipo === "aberto" ? "BASE ABERTA · INCLINADO" : "BASE FECHADA · ERETO";
+  const z = interpolate(frame, [0, 8, d - 6, d], [1, k.zoom.escala, k.zoom.escala, 1], { easing: theme.ease.inOut, ...clamp });
+  const a = interpolate(frame, [2, 8, d - 6, d], [0, 1, 1, 0], { ...clamp });
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 240, display: "flex", justifyContent: "center" }}>
-      <div style={{ background: CAIXA, color: "#fff", fontFamily: sans, fontWeight: 800, fontSize: 44, padding: "12px 28px", borderRadius: 40, opacity: p, transform: `scale(${interpolate(p, [0, 1], [0.85, 1])})` }}>
-        {texto}
-      </div>
-    </div>
+    <AbsoluteFill style={{ transform: `scale(${z})`, transformOrigin: `${k.zoom.x}px ${k.zoom.y}px` }}>
+      <Img src={staticFile(k.img)} style={{ width: "100%", height: "100%" }} />
+      <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, opacity: a }}>
+        <defs>
+          <filter id="suave" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+        </defs>
+        <path d={k.regiao} fill={k.cor} opacity={0.5} filter="url(#suave)" />
+      </svg>
+    </AbsoluteFill>
   );
 };
 
-// Destaque do músculo (brilho pulsando) + selo "Errado"/"Certo"
-const Destaque: React.FC<{ cor: string; x: number; y: number; w: number; h: number; selo: string; icone: "x" | "v" }> = ({ cor, x, y, w, h, selo, icone }) => {
+const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = ({ cor, texto, icone }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const p = spring({ frame: frame - 6, fps, config: theme.spring.bouncy });
-  const pulso = 0.75 + Math.sin(frame / 6) * 0.25;
+  const p = spring({ frame, fps, config: theme.spring.bouncy });
   return (
-    <>
+    <div style={{ position: "absolute", left: 0, right: 0, top: 240, display: "flex", justifyContent: "center" }}>
       <div
         style={{
-          position: "absolute",
-          left: x - w / 2,
-          top: y - h / 2,
-          width: w,
-          height: h,
-          borderRadius: "50%",
-          background: `radial-gradient(ellipse at center, ${cor}AA 0%, ${cor}55 45%, transparent 72%)`,
-          opacity: p * pulso,
-          mixBlendMode: "screen",
+          display: "flex",
+          alignItems: "center",
+          gap: 14,
+          background: cor,
+          color: "#fff",
+          fontFamily: sans,
+          fontWeight: 800,
+          fontSize: 48,
+          padding: "12px 30px",
+          borderRadius: 20,
+          boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+          opacity: p,
+          transform: `scale(${interpolate(p, [0, 1], [0.6, 1])})`,
         }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          left: x - w / 2,
-          top: y - h / 2,
-          width: w,
-          height: h,
-          borderRadius: "50%",
-          border: `5px solid ${cor}`,
-          opacity: p * 0.9,
-          transform: `scale(${0.9 + pulso * 0.08})`,
-        }}
-      />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 240, display: "flex", justifyContent: "center" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            background: cor,
-            color: "#fff",
-            fontFamily: sans,
-            fontWeight: 800,
-            fontSize: 54,
-            padding: "14px 34px",
-            borderRadius: 22,
-            boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
-            opacity: p,
-            transform: `scale(${interpolate(p, [0, 1], [0.6, 1])})`,
-          }}
-        >
-          <svg width={46} height={46} viewBox="0 0 46 46">
-            <circle cx={23} cy={23} r={21} fill="#fff" />
-            {icone === "x" ? (
-              <path d="M15 15 L31 31 M31 15 L15 31" stroke={cor} strokeWidth={6} strokeLinecap="round" />
-            ) : (
-              <path d="M13 24 L20 31 L33 16" stroke={cor} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            )}
-          </svg>
-          {selo}
-        </div>
+      >
+        <svg width={42} height={42} viewBox="0 0 46 46">
+          <circle cx={23} cy={23} r={21} fill="#fff" />
+          {icone === "x" ? (
+            <path d="M15 15 L31 31 M31 15 L15 31" stroke={cor} strokeWidth={6} strokeLinecap="round" />
+          ) : (
+            <path d="M13 24 L20 31 L33 16" stroke={cor} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          )}
+        </svg>
+        {texto}
       </div>
-    </>
+    </div>
   );
 };
 
@@ -209,22 +226,22 @@ const Frase: React.FC<{ texto: string }> = ({ texto }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame, fps, config: theme.spring.smooth });
-  const longa = texto.replace(/\*/g, "").length > 95;
+  const n = texto.replace(/\*/g, "").length;
   return (
-    <div style={{ position: "absolute", left: 70, right: 70, top: 1330, display: "flex", justifyContent: "center" }}>
+    <div style={{ position: "absolute", left: 60, right: 60, top: TOPO_LEGENDA, display: "flex", justifyContent: "center" }}>
       <div
         style={{
           opacity: p,
-          transform: `translateY(${(1 - p) * 20}px)`,
+          transform: `translateY(${(1 - p) * 16}px)`,
           background: CAIXA,
-          borderRadius: 24,
-          padding: "22px 30px",
-          maxWidth: 940,
+          borderRadius: 18,
+          padding: "14px 24px",
+          maxWidth: 960,
           textAlign: "center",
           fontFamily: sans,
           fontWeight: 800,
-          fontSize: longa ? 52 : 60,
-          lineHeight: 1.18,
+          fontSize: n > 58 ? 40 : 46,
+          lineHeight: 1.2,
           textWrap: "balance",
         }}
       >
@@ -237,19 +254,18 @@ const Frase: React.FC<{ texto: string }> = ({ texto }) => {
 const ComentaMetodo: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const a = spring({ frame, fps, config: theme.spring.smooth });
-  const b = spring({ frame: frame - 6, fps, config: theme.spring.bouncy });
+  const b = spring({ frame, fps, config: theme.spring.bouncy });
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 520, textAlign: "center" }}>
-      <div style={{ display: "inline-block", background: CAIXA, color: "#fff", fontFamily: sans, fontWeight: 800, fontSize: 84, padding: "14px 40px", borderRadius: 24, opacity: a, transform: `translateY(${(1 - a) * 30}px)` }}>
-        Comenta
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: 300 }}>
+      <div style={{ textAlign: "center", opacity: b, transform: `scale(${interpolate(b, [0, 1], [0.6, 1])})` }}>
+        <div style={{ display: "inline-block", background: CAIXA, color: "#fff", fontFamily: sans, fontWeight: 800, fontSize: 84, padding: "12px 40px", borderRadius: 24 }}>Comenta</div>
+        <div style={{ marginTop: 14 }}>
+          <span style={{ display: "inline-block", background: AMARELO, color: "#111", fontFamily: sans, fontWeight: 800, fontSize: 150, lineHeight: 1, padding: "18px 50px", borderRadius: 28, boxShadow: "0 18px 40px rgba(0,0,0,0.4)" }}>
+            MÉTODO
+          </span>
+        </div>
       </div>
-      <div style={{ marginTop: 16, opacity: b, transform: `scale(${interpolate(b, [0, 1], [0.5, 1]) * (1 + Math.sin(frame / 9) * 0.015)})` }}>
-        <span style={{ display: "inline-block", background: AMARELO, color: "#111", fontFamily: sans, fontWeight: 800, fontSize: 150, lineHeight: 1, padding: "18px 50px", borderRadius: 28, boxShadow: "0 18px 40px rgba(0,0,0,0.4)" }}>
-          MÉTODO
-        </span>
-      </div>
-    </div>
+    </AbsoluteFill>
   );
 };
 
@@ -266,21 +282,18 @@ export const AfundoReel: React.FC = () => {
         const d = f(c.ini + c.dur) - f(c.ini);
         return (
           <Sequence key={i} from={f(c.ini)} durationInFrames={d} layout="none">
-            <Clip c={c} d={d} />
-            {c.etiqueta ? <Etiqueta tipo={c.tipo} /> : null}
+            {c.congela ? <Congelado k={c.congela} d={d} /> : <Clip c={c} d={d} />}
+            {c.congela ? <Audio src={staticFile(c.congela.som)} volume={0.25} /> : null}
           </Sequence>
         );
       })}
 
-      {/* Bloco 2: perna da frente (quadríceps) em vermelho */}
-      <Sequence from={f(8)} durationInFrames={f(9)} layout="none">
-        <Destaque cor={VERMELHO} x={285} y={880} w={330} h={230} selo="Errado para o glúteo" icone="x" />
-        <Audio src={staticFile("sfx/erro.wav")} volume={0.3} />
+      {/* Selos: aparecem no congelamento e ficam até o fim do bloco */}
+      <Sequence from={f(11.7)} durationInFrames={f(17) - f(11.7)} layout="none">
+        <Selo cor={VERMELHO} texto="Errado para o glúteo" icone="x" />
       </Sequence>
-      {/* Bloco 3: glúteo em verde */}
-      <Sequence from={f(17)} durationInFrames={f(12)} layout="none">
-        <Destaque cor={VERDE} x={600} y={830} w={290} h={270} selo="Certo para o glúteo" icone="v" />
-        <Audio src={staticFile("sfx/ok.wav")} volume={0.3} />
+      <Sequence from={f(25.7)} durationInFrames={f(29) - f(25.7)} layout="none">
+        <Selo cor={VERDE} texto="Certo para o glúteo" icone="v" />
       </Sequence>
 
       {FRASES.map((fr, i) => (
@@ -289,10 +302,10 @@ export const AfundoReel: React.FC = () => {
         </Sequence>
       ))}
 
-      {/* Fechamento */}
-      <Sequence from={f(46)} layout="none">
+      {/* Último segundo: só "Comenta MÉTODO" grande (sem legenda junto) */}
+      <Sequence from={f(49)} layout="none">
         <ComentaMetodo />
-        <Audio src={staticFile("sfx/pop.wav")} volume={0.25} />
+        <Audio src={staticFile("sfx/pop.wav")} volume={0.2} />
       </Sequence>
     </AbsoluteFill>
   );
