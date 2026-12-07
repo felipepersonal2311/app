@@ -188,12 +188,12 @@ export const Congelado: React.FC<{ k: Congela; d: number }> = ({ k, d }) => {
   );
 };
 
-export const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = ({ cor, texto, icone }) => {
+export const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v"; direita?: boolean }> = ({ cor, texto, icone, direita }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame, fps, config: theme.spring.bouncy });
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 240, display: "flex", justifyContent: "center" }}>
+    <div style={{ position: "absolute", left: 0, right: direita ? 40 : 0, top: 240, display: "flex", justifyContent: direita ? "flex-end" : "center" }}>
       <div
         style={{
           display: "flex",
@@ -225,13 +225,23 @@ export const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v" }> = 
   );
 };
 
-export const Frase: React.FC<{ texto: string }> = ({ texto }) => {
+export const Frase: React.FC<{ texto: string; centroY?: number }> = ({ texto, centroY }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame, fps, config: theme.spring.smooth });
   const n = texto.replace(/\*/g, "").length;
   return (
-    <div style={{ position: "absolute", left: 60, right: 60, top: TOPO_LEGENDA, display: "flex", justifyContent: "center" }}>
+    <div
+      style={{
+        position: "absolute",
+        left: 60,
+        right: 60,
+        top: centroY ?? TOPO_LEGENDA,
+        display: "flex",
+        justifyContent: "center",
+        transform: centroY ? "translateY(-50%)" : undefined,
+      }}
+    >
       <div
         style={{
           opacity: p,

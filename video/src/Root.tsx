@@ -16,6 +16,7 @@ import treinoPeito from "../projetos/treino-peito.json";
 import { TreinoLegenda, treinoDuracao, type TreinoProps } from "./treino/TreinoLegenda";
 import { AFUNDO_DURACAO, AfundoReel } from "./afundo/AfundoReel";
 import { AFUNDO_FINAL_DURACAO, AfundoFinal } from "./afundo/AfundoFinal";
+import { AFUNDO_SPLIT_DURACAO, AfundoSplit } from "./afundo/AfundoSplit";
 import { Educativo, type EducativoProps } from "./educativo/Educativo";
 import { TextoSobreVideo, type TextoSobreVideoProps } from "./texto/TextoSobreVideo";
 import { Molde } from "./Molde";
@@ -102,5 +103,6 @@ export const Root: React.FC = () => (
   />
   <Composition id="AfundoReel" component={AfundoReel} width={1080} height={1920} fps={30} durationInFrames={AFUNDO_DURACAO} />
   <Composition id="AfundoFinal" component={AfundoFinal} width={1080} height={1920} fps={30} durationInFrames={AFUNDO_FINAL_DURACAO} />
+  <Composition id="AfundoSplit" component={AfundoSplit} width={1080} height={1920} fps={30} durationInFrames={AFUNDO_SPLIT_DURACAO} />
   </>
 );

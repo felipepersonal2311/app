@@ -18,12 +18,12 @@ import { CERTO, Clip, Congelado, Corte, ERRADO, Frase, Selo, VERDE, VERMELHO } f
 // Reel 1 — versão final com a narração real do Felipe (gravada no carro).
 // Legendas = fala transcrita palavra por palavra (só pontuação ajustada).
 // Cortes do afundo seguem o sentido da fala; no CTA aparece só o Felipe no carro.
-const CARRO = "brutos/afundo-carro.mp4";
+export const CARRO = "brutos/afundo-carro.mp4";
 export const AFUNDO_FINAL_DURACAO = Math.round(52.18 * 30);
 
 // Demonstração (tempos em segundos no vídeo final). Trocas entre aberto e fechado entram
 // na mesma fase do movimento (medida quadro a quadro); emendas do mesmo tipo: em cima com em cima.
-const DEMO: (Corte & { tipo?: "aberto" | "fechado" })[] = [
+export const DEMO: (Corte & { tipo?: "aberto" | "fechado" })[] = [
   // Gancho
   { ini: 0.0, dur: 1.66, de: 31.6 }, // "Afundo com base aberta"
   { ini: 1.66, dur: 1.86, de: 14.0, troca: true }, // "ou fechada"
@@ -46,11 +46,11 @@ const DEMO: (Corte & { tipo?: "aberto" | "fechado" })[] = [
   { ini: 34.5, dur: 9.96, de: 30.97 },
   { ini: 44.46, dur: 0.52, de: 33.4 },
 ];
-const CTA_INI = 44.98; // "E para barriga, pernas e glúteos definidos…"
-const COMENTE = 49.34; // "comente método"
+export const CTA_INI = 44.98; // "E para barriga, pernas e glúteos definidos…"
+export const COMENTE = 49.34; // "comente método"
 
 // Legendas com as palavras reais, na ordem falada (início = 1ª palavra de cada frase)
-const LEGENDAS: [number, string][] = [
+export const LEGENDAS: [number, string][] = [
   [0.08, "Afundo com base *aberta* ou *fechada*,"],
   [3.52, "corpo *inclinado* ou *ereto*,"],
   [5.64, "qual pega mais *glúteo*?"],
@@ -78,7 +78,7 @@ const LEGENDAS: [number, string][] = [
 ];
 
 // Felipe no carro em tela cheia: zoom leve e zoom mais forte em "comente método"
-const Carro: React.FC = () => {
+export const Carro: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps + CTA_INI;
