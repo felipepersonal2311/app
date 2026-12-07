@@ -225,10 +225,10 @@ export const Selo: React.FC<{ cor: string; texto: string; icone: "x" | "v"; dire
   );
 };
 
-export const Frase: React.FC<{ texto: string; centroY?: number }> = ({ texto, centroY }) => {
+export const Frase: React.FC<{ texto: string; centroY?: number; estatica?: boolean }> = ({ texto, centroY, estatica }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const p = spring({ frame, fps, config: theme.spring.smooth });
+  const p = estatica ? 1 : spring({ frame, fps, config: theme.spring.smooth });
   const n = texto.replace(/\*/g, "").length;
   return (
     <div
