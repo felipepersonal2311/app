@@ -147,4 +147,35 @@ writeFileSync("public/sfx/tick.wav", wav(tick()));
 writeFileSync("public/sfx/rabisco.wav", wav(rabisco()));
 writeFileSync("public/sfx/thump.wav", wav(thump()));
 writeFileSync("public/sfx/brilho.wav", wav(brilho()));
+
+// Erro: dois bipes graves descendo (curto)
+function erro() {
+  const out = [];
+  [[330, 0.11], [220, 0.16]].forEach(([f, d], k) => {
+    const n = Math.round(RATE * d);
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      const v = Math.sign(Math.sin(2 * Math.PI * f * t)) * 0.35 + Math.sin(2 * Math.PI * f * t) * 0.3;
+      out.push(v * Math.min(1, t * 200) * Math.exp(-t * 6));
+    }
+    if (k === 0) for (let i = 0; i < RATE * 0.04; i++) out.push(0);
+  });
+  return out;
+}
+
+// Ok: dois tons subindo (curto)
+function ok() {
+  const out = [];
+  [[880, 0.09], [1320, 0.2]].forEach(([f, d], k) => {
+    const n = Math.round(RATE * d);
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      out.push((Math.sin(2 * Math.PI * f * t) * 0.6 + Math.sin(4 * Math.PI * f * t) * 0.15) * Math.min(1, t * 300) * Math.exp(-t * (k ? 9 : 4)));
+    }
+  });
+  return out;
+}
+
+writeFileSync("public/sfx/erro.wav", wav(erro()));
+writeFileSync("public/sfx/ok.wav", wav(ok()));
 console.log("ok: efeitos gerados em public/sfx/");
