@@ -25,14 +25,14 @@ fc = [
     "[0:v]fps=30,setsar=1,split=2[va][vc]",
     # painel de baixo: ponto fixo no rosto (375, 900); mostra a faixa y 410..1430 do original
     f"[va]scale=w='1080*({zb})':h='1920*({zb})':eval=frame:flags=lanczos,"
-    "crop=1080:1020:'375*(iw/1080-1)':'900*(ih/1920)-490'[baixo]",
+    "crop=1080:1320:'375*(iw/1080-1)':'900*(ih/1920)-790'[baixo]",
     f"[vc]scale=w='1080*{zc}':h='1920*{zc}':eval=frame:flags=lanczos,"
     "crop=1080:1920:'375*(iw/1080-1)':'1000*(ih/1920-1)'[cheio]",
     "[2:v]format=gray[mask]",
     f"[1:v]{M},format=yuv420p[topo0]",
     "[topo0][mask]alphamerge,format=yuva420p[topo]",
     f"[3:v]{M},format=yuva420p[txt]",
-    f"[base][baixo]overlay=0:900:enable='lt(t,{T2})'[s1]",
+    f"[base][baixo]overlay=0:600:enable='lt(t,{T2})'[s1]",
     f"[s1][topo]overlay=0:0:enable='lt(t,{T2})'[s2]",
     f"[s2][cheio]overlay=0:0:enable='gte(t,{T2})'[s3]",
     "[s3][txt]overlay=0:0,format=yuv420p[out]",

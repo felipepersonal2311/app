@@ -56,24 +56,29 @@ def desenha_legenda(fr, t):
         ent = ease((t - ini + 0.05) / 0.18)
         sai = min(max((fim - t) / 0.08, 0), 1)
         dx = lado * 70 * (1 - ent)
-        visiveis = [w for w in g if t >= w["i"] - 0.04]
-        # largura total (com espaço) para centralizar o grupo inteiro (sem pular ao entrar palavras)
-        esp = -24 + 20; total = sum(w["img"].width for w in g) + esp * (len(g) - 1)
-        x = (1080 - total) / 2 + dx
+        # escala atual de cada palavra (pop ao entrar, um pouco maior enquanto é falada)
+        escalas = []
         for w in g:
-            if w in visiveis:
-                p = (t - w["i"] + 0.04) / 0.14
-                s = 1.35 - 0.35 * ease_back(p)  # pop: grande -> normal
-                ativa = w["i"] - 0.04 <= t < w["f"] + 0.05
-                s *= 1.08 if ativa else 1.0
+            if t >= w["i"] - 0.04:
+                sc = 1.35 - 0.35 * ease_back((t - w["i"] + 0.04) / 0.14)
+                if w["i"] - 0.04 <= t < w["f"] + 0.05: sc *= 1.08
+            else:
+                sc = None
+            escalas.append(sc)
+        PAD, GAP = 12, 22  # a imagem de cada palavra tem 12 px de margem de cada lado
+        larg = [(w["img"].width - 2 * PAD) * (sc if sc else 1.0) for w, sc in zip(g, escalas)]
+        total = sum(larg) + GAP * (len(g) - 1)
+        x = (1080 - total) / 2 + dx
+        for w, sc, lw in zip(g, escalas, larg):
+            if sc:
                 im = w["img"]
-                im2 = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
+                im2 = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
                 if sai < 1 or ent < 1:
-                    a = im2.getchannel("A").point(lambda v: int(v * min(sai, 0.25 + 0.75 * ent)))
-                    im2.putalpha(a)
-                cx = x + im.width / 2
+                    a2 = min(sai, 0.25 + 0.75 * ent)
+                    im2.putalpha(im2.getchannel("A").point(lambda v: int(v * a2)))
+                cx = x + lw / 2
                 fr.alpha_composite(im2, (int(cx - im2.width / 2), int(cy - im2.height / 2)))
-            x += w["img"].width + esp
+            x += lw + GAP
 
 # ---------- textos grandes ----------
 def bloco(linhas, rot):
