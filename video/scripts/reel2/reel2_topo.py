@@ -13,6 +13,8 @@ def inout(x):
 
 # Retângulos (x0, y0, w, h); proporção 540:960 em cada lado
 LADO = ((0, 0, 363, 645), (475, 0, 315, 560))
+L_BARRIGA = ((80, 65, 169, 300), (560, 10, 141, 250))
+L_GLUTEO = ((83, 140, 214, 380), (547, 85, 186, 330))
 F_CORPO = ((44, 20, 293, 520), (480, 20, 293, 520))
 F_BARRIGA = ((107, 70, 146, 260), (552, 60, 146, 260))
 F_PERNAS = ((88, 150, 203, 360), (523, 150, 203, 360))
@@ -20,8 +22,8 @@ F_PERNAS = ((88, 150, 203, 360), (523, 150, 203, 360))
 CENAS = [
     (0.0, 7.3, "larga", None, None),             # "Ela perdeu 10 kg… treinamento."
     (7.3, 9.35, "dupla", F_CORPO, "frente"),     # "Mas o ponto não é o peso,"
-    (9.35, 10.65, "dupla", F_BARRIGA, "frente"), # "é emagrecer sem ficar flácida"
-    (10.65, 12.63, "dupla", F_PERNAS, "frente"), # "e sem perder perna e glúteo."
+    (9.35, 10.65, "dupla", L_BARRIGA, "lado"), # "é emagrecer sem ficar flácida"
+    (10.65, 12.63, "dupla", L_GLUTEO, "lado"), # "e sem perder perna e glúteo."
     (12.63, 16.13, "dupla", F_CORPO, "frente"),  # "Um treino bem prescrito… constância,"
     (16.13, FIM, "dupla", LADO, "lado"),         # "é isso que muda um corpo."
 ]
