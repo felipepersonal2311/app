@@ -1,8 +1,9 @@
 import subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
-O, foto, saida = sys.argv[1], sys.argv[2], sys.argv[3]
+O, foto, saida, foto_frente = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 FPS, FIM = 30, 17.83
 src = Image.open(foto).convert("RGB").crop((0, 0, 842, 645))
+frente = Image.open(foto_frente).convert("RGB")
 FONT = ImageFont.truetype(O + "/Montserrat-800.woff", 34)
 
 def ease(x):  # easeOutCubic
@@ -10,18 +11,19 @@ def ease(x):  # easeOutCubic
 def inout(x):
     x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
 
-# Retângulos (x0, y0, w, h) na foto original; proporção 540:960 em cada lado
-CORPO = ((0, 0, 363, 645), (475, 0, 315, 560))
-BARRIGA = ((80, 65, 169, 300), (560, 10, 141, 250))
-GLUTEO = ((83, 140, 214, 380), (547, 85, 186, 330))
-# Linha do tempo sincronizada com a fala
+# Retângulos (x0, y0, w, h); proporção 540:960 em cada lado
+LADO = ((0, 0, 363, 645), (475, 0, 315, 560))
+F_CORPO = ((44, 20, 293, 520), (480, 20, 293, 520))
+F_BARRIGA = ((107, 70, 146, 260), (552, 60, 146, 260))
+F_PERNAS = ((88, 150, 203, 360), (523, 150, 203, 360))
+# Linha do tempo pela fala
 CENAS = [
-    (0.0, 7.3, "larga", None),      # começo: foto inteira
-    (7.3, 9.35, "dupla", CORPO),    # "Mas o ponto não é o peso,"
-    (9.35, 10.65, "dupla", BARRIGA),  # "é emagrecer sem ficar flácida"
-    (10.65, 12.63, "dupla", GLUTEO),  # "e sem perder perna e glúteo."
-    (12.63, 16.13, "dupla", CORPO),   # "Um treino bem prescrito… constância,"
-    (16.13, FIM, "larga", None),      # "é isso que muda um corpo."
+    (0.0, 7.3, "larga", None, None),             # "Ela perdeu 10 kg… treinamento."
+    (7.3, 9.35, "dupla", F_CORPO, "frente"),     # "Mas o ponto não é o peso,"
+    (9.35, 10.65, "dupla", F_BARRIGA, "frente"), # "é emagrecer sem ficar flácida"
+    (10.65, 12.63, "dupla", F_PERNAS, "frente"), # "e sem perder perna e glúteo."
+    (12.63, 16.13, "dupla", F_CORPO, "frente"),  # "Um treino bem prescrito… constância,"
+    (16.13, FIM, "dupla", LADO, "lado"),         # "é isso que muda um corpo."
 ]
 
 def recorte(img, rect, z, out_w, out_h):
@@ -45,7 +47,8 @@ proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_
 n = int(round(FIM * FPS))
 for i in range(n):
     t = i / FPS
-    a, b, tipo, rects = next(c for c in CENAS if c[0] <= t < c[1] + 1e-9)
+    a, b, tipo, rects, qual = next(c for c in CENAS if c[0] <= t < c[1] + 1e-9)
+    img = frente if qual == "frente" else src
     p = (t - a) / (b - a)
     # zoom lento dentro da cena + "soco" rápido de 0,2 s na entrada (exceto no início do vídeo)
     z = 1 + 0.06 * inout(p)
@@ -55,8 +58,8 @@ for i in range(n):
         fr = larga(z)
     else:
         fr = Image.new("RGB", (1080, 960))
-        fr.paste(recorte(src, rects[0], z, 538, 960), (0, 0))
-        fr.paste(recorte(src, rects[1], z, 538, 960), (542, 0))
+        fr.paste(recorte(img, rects[0], z, 538, 960), (0, 0))
+        fr.paste(recorte(img, rects[1], z, 538, 960), (542, 0))
         d = ImageDraw.Draw(fr)
         d.rectangle((538, 0, 541, 960), fill=(255, 255, 255))
         chip(d, 24, 24, "ANTES", (20, 20, 20))

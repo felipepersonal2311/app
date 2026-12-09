@@ -1,36 +1,48 @@
-import json, subprocess, sys
-O, F, SAIDA = sys.argv[1], sys.argv[2], sys.argv[3]
-D = 25.076; T1, T2 = 7.3, 17.83
-caps = json.load(open(O + "/caps.json"))
-M = "scale=out_color_matrix=bt709:out_range=tv"  # RGB -> YUV com a mesma matriz do vídeo (sem mexer no vídeo)
-inp = ["-i", F, "-i", O + "/topo.mov", "-loop", "1", "-framerate", "30", "-t", str(D), "-i", O + "/mascara.png"]
-for c in caps:
-    inp += ["-loop", "1", "-framerate", "30", "-t", str(D), "-i", c["png"]]
+import subprocess, sys
+O, F, SAIDA, SFX = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+D = 25.076; T2 = 17.83; COMENTA = 22.23
+M = "scale=out_color_matrix=bt709:out_range=tv"  # RGB -> YUV com a mesma matriz do vídeo (o vídeo não é convertido)
+
+# zoom do painel de baixo: muda a cada frase (corte rápido de 0,15 s)
+PASSOS = [(2.79, 1.08), (4.63, 1.0), (7.47, 1.07), (9.35, 1.0), (10.65, 1.08), (12.63, 1.0), (14.33, 1.07), (16.13, 1.0)]
+def degraus(passos, base=1.0):
+    expr, ant = f"{base}", base
+    for t, z in passos:
+        expr += f"+({z - ant})*clip((t-{t})/0.15,0,1)"; ant = z
+    return expr
+zb = degraus(PASSOS)
+# CTA: zoom gradual + "soco" extra em "comenta método"
+zc = f"(1+0.18*clip((t-{T2})/({COMENTA}-{T2}),0,1)+0.12*clip((t-{COMENTA})/0.2,0,1)+0.04*clip((t-{COMENTA})/({D}-{COMENTA}),0,1))"
+
+inp = ["-i", F, "-i", O + "/topo.mov", "-loop", "1", "-framerate", "30", "-t", str(D), "-i", O + "/mascara.png",
+       "-i", O + "/textos.mov"]
+SONS = [(0.9, "pop.wav", 0.18), (7.25, "whoosh.wav", 0.22), (9.3, "pop.wav", 0.18), (16.08, "whoosh.wav", 0.22),
+        (17.78, "whoosh.wav", 0.2), (22.2, "thump.wav", 0.3)]
+for _, f, _ in SONS:
+    inp += ["-i", f"{SFX}/{f}"]
 fc = [
     f"color=c=black:s=1080x1920:r=30:d={D},format=yuv420p[base]",
-    # vídeo: só reduz para 30 fps, sem conversão de cor
     "[0:v]fps=30,setsar=1,split=2[va][vc]",
-    "[va]crop=1080:1020:0:410[baixo]",
-    f"[vc]scale=w='1080*(1+0.25*clip((t-{T2})/({D}-{T2}),0,1))':h='1920*(1+0.25*clip((t-{T2})/({D}-{T2}),0,1))':eval=frame:flags=lanczos,"
+    # painel de baixo: ponto fixo no rosto (375, 900); mostra a faixa y 410..1430 do original
+    f"[va]scale=w='1080*({zb})':h='1920*({zb})':eval=frame:flags=lanczos,"
+    "crop=1080:1020:'375*(iw/1080-1)':'900*(ih/1920)-490'[baixo]",
+    f"[vc]scale=w='1080*{zc}':h='1920*{zc}':eval=frame:flags=lanczos,"
     "crop=1080:1920:'375*(iw/1080-1)':'1000*(ih/1920-1)'[cheio]",
-    # degradê: a parte de cima some suavemente por cima do vídeo (sem linha)
     "[2:v]format=gray[mask]",
     f"[1:v]{M},format=yuv420p[topo0]",
     "[topo0][mask]alphamerge,format=yuva420p[topo]",
+    f"[3:v]{M},format=yuva420p[txt]",
     f"[base][baixo]overlay=0:900:enable='lt(t,{T2})'[s1]",
-    f"[s1][topo]overlay=0:0:shortest=0:enable='lt(t,{T2})'[s5]",
-    f"[s5][cheio]overlay=0:0:enable='gte(t,{T2})'[s6]",
+    f"[s1][topo]overlay=0:0:enable='lt(t,{T2})'[s2]",
+    f"[s2][cheio]overlay=0:0:enable='gte(t,{T2})'[s3]",
+    "[s3][txt]overlay=0:0,format=yuv420p[out]",
 ]
-last = "s6"
-for i, c in enumerate(caps):
-    cy = 960 if c["a"] < T2 else 1480
-    x, y = (1080 - c["w"]) // 2, int(cy - c["h"] / 2)
-    fc.append(f"[{i+3}:v]{M},format=yuva420p[c{i}]")
-    fc.append(f"[{last}][c{i}]overlay={x}:{y}:enable='between(t,{c['a']},{c['b']-0.001})'[o{i}]")
-    last = f"o{i}"
-fc.append(f"[{last}]format=yuv420p[out]")
-cmd = ["ffmpeg", "-v", "error", "-y", *inp, "-filter_complex", ";".join(fc), "-map", "[out]", "-map", "0:a",
-       "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p",
+mix = ["[0:a]aresample=44100[voz]"]
+for i, (t, _, vol) in enumerate(SONS):
+    mix.append(f"[{4 + i}:a]aresample=44100,aformat=channel_layouts=stereo,volume={vol},adelay={int(t * 1000)}:all=1[sx{i}]")
+mix.append("[voz]" + "".join(f"[sx{i}]" for i in range(len(SONS))) + f"amix=inputs={1 + len(SONS)}:duration=first:normalize=0[aout]")
+cmd = ["ffmpeg", "-v", "error", "-y", *inp, "-filter_complex", ";".join(fc + mix), "-map", "[out]", "-map", "[aout]",
+       "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p",
        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-       "-c:a", "copy", "-movflags", "+faststart", "-t", str(D), SAIDA]
+       "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", str(D), SAIDA]
 subprocess.run(cmd, check=True)
