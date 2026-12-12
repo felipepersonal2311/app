@@ -11,7 +11,7 @@
 
 # Padrão de edição de Reels (aprovado no Reel 2 — usar nos próximos vídeos)
 
-Scripts de referência: `video/scripts/reel2/` (`reel2_topo.py`, `reel2_textos.py`, `reel2_build.py`).
+Scripts de referência: `video/scripts/reel2/` (SDR) e `video/scripts/reel3/` (HDR HLG: `reel3.py` + `hlg.py`, que converte os gráficos para HLG com branco a 75%).
 
 - **Cor**: nunca alterar cor, tom de pele ou luminosidade do vídeo do Felipe. Montar no ffmpeg sem conversão de cor; manter o espaço de cor do original (se vier SDR bt709, exportar bt709; se vier HDR, preservar HDR). Gráficos/fotos entram convertidos com a mesma matriz do vídeo. Antes de entregar, comparar o rosto no mesmo quadro (original × editado) e só enviar se a diferença for imperceptível.
 - **Legenda e cortes seguem a fala real** dele (transcrição), não o roteiro. Só corrigir erros de transcrição e pontuação.
