@@ -13,7 +13,7 @@ for w in pal:
 # ---------------- segmentos (src_ini, src_fim, velocidade, zoom0, zoom1, origem) ----------------
 PERNAS = (700, 1300); ELE = (740, 0); ELE_CTA = (900, 0)
 SEG = [
-    (29.0, 35.6, 1.0, 1.16, 1.26, PERNAS, "gancho"),   # penúltima + última (falha)
+    (32.3, 35.22, 1.0, 1.18, 1.26, PERNAS, "gancho"),  # só a última (falha), ~2,9 s
     (0.0, 5.6, 1.0, 1.0, 1.06, PERNAS, "primeira"),
     (28.9, 37.2, 1.0, 1.06, 1.16, PERNAS, "ultima"),
 ]
