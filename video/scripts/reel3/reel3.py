@@ -5,7 +5,7 @@ sys.path.insert(0, sys.argv[4]); from hlg import rgba_para_yuva10
 O, F, SAIDA, SFX = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[5]
 FPS = 30
 pal = json.load(open(O + "/palavras.json"))
-CORR = {"câmera": "Camila"}
+CORR = {"câmera": "Kamila", "camila": "Kamila"}
 for w in pal:
     base = re.sub(r"[^\wà-ú]", "", w["p"].lower())
     if base in CORR: w["p"] = CORR[base] + re.sub(r"[\wà-ú]", "", w["p"])
@@ -13,33 +13,36 @@ for w in pal:
 # ---------------- segmentos (src_ini, src_fim, velocidade, zoom0, zoom1, origem) ----------------
 PERNAS = (700, 1300); ELE = (740, 0); ELE_CTA = (900, 0)
 SEG = [
-    (32.2, 35.3, 1.0, 1.18, 1.26, PERNAS, "gancho"),
+    (29.0, 35.6, 1.0, 1.16, 1.26, PERNAS, "gancho"),   # penúltima + última (falha)
     (0.0, 5.6, 1.0, 1.0, 1.06, PERNAS, "primeira"),
-    (29.5, 37.2, 1.0, 1.08, 1.16, PERNAS, "ultima"),
+    (28.9, 37.2, 1.0, 1.06, 1.16, PERNAS, "ultima"),
 ]
-fala = [w for w in pal if w["i"] >= 37.45]
+CORTES = [(48.6, 64.2), (66.4, 66.95)]  # meio: fica só "Chega perto da falha, já muda o treino todo"
+CTA_SRC = 79.26  # "E pra ter perna, barriga e glúteo…"
+fora = lambda t: any(a <= t < b for a, b in CORTES)
+fala = [w for w in pal if w["i"] >= 37.45 and not fora(w["i"])]
 runs, cur = [], [fala[0]]
 for w in fala[1:]:
-    if w["i"] - cur[-1]["f"] > 0.35: runs.append(cur); cur = [w]
+    corte = any(cur[-1]["f"] <= a <= w["i"] for a, b in CORTES)
+    if (w["i"] - cur[-1]["f"] > 0.25 or corte) and not (w["i"] >= CTA_SRC - 0.01 and cur[0]["i"] >= CTA_SRC - 0.01):
+        runs.append(cur); cur = [w]
     else: cur.append(w)
 runs.append(cur)
-CTA_SRC = 79.26  # "E pra ter perna, barriga e glúteo…"
 NIVEIS = [1.12, 1.3, 1.18, 1.36]
 for k, r in enumerate(runs):
-    a = max(r[0]["i"] - 0.12, 37.3); b = r[-1]["f"] + 0.15
-    if k + 1 < len(runs): b = min(b, runs[k + 1][0]["i"] - 0.12)
+    a = max(r[0]["i"] - 0.08, 37.3); b = r[-1]["f"] + 0.12
+    if k + 1 < len(runs): b = min(b, runs[k + 1][0]["i"] - 0.08)
     else: b = 86.7
     if r[0]["i"] >= CTA_SRC - 0.01:
         SEG.append((a, b, 1.1, None, None, ELE_CTA, "cta"))
     else:
         z = NIVEIS[k % len(NIVEIS)]
         SEG.append((a, b, 1.1, z, z + 0.03, ELE, "fala"))
-# CTA: zoom gradual contínuo por todos os trechos do CTA
-cta = [i for i, s in enumerate(SEG) if s[6] == "cta"]
-tot = sum((SEG[i][1] - SEG[i][0]) / 1.1 for i in cta); acc = 0
-for i in cta:
-    a, b, v, _, _, o, tag = SEG[i]; d = (b - a) / v
-    SEG[i] = (a, b, v, 1.3 + 0.25 * acc / tot, 1.3 + 0.25 * (acc + d) / tot, o, tag); acc += d
+# CTA: um trecho só; zoom gradual 1.15 -> 1.55 até "comenta" e segura
+COM_SRC = next(w["i"] for w in pal if w["p"].lower().startswith("comenta"))
+k_cta = [i for i, s in enumerate(SEG) if s[6] == "cta"]; assert len(k_cta) == 1
+a, b, v, _, _, o, tag = SEG[k_cta[0]]
+SEG[k_cta[0]] = (a, b, v, 1.15, 1.55, o, tag); RAMPA = {k_cta[0]: (COM_SRC - a) / v}
 
 # tempo de saída de cada segmento
 t0 = 0; INI = []
@@ -170,7 +173,7 @@ enc.stdin.close(); enc.wait()
 fc, cv, ca = [], [], []
 for k, (a, b, v, z0, z1, (ox, oy), tag) in enumerate(SEG):
     d = (b - a) / v
-    Z = f"({z0}+({z1}-{z0})*min(t/{d:.4f},1))"
+    Z = f"({z0}+({z1}-{z0})*min(t/{RAMPA.get(k, d):.4f},1))"
     fc.append(f"[0:v]trim=start={a}:end={b},setpts=(PTS-STARTPTS)/{v},"
               f"scale=w='trunc(1080*{Z}/2)*2':h='trunc(1920*{Z}/2)*2':eval=frame:flags=lanczos,"
               f"crop=1080:1920:'{ox}*(iw/1080-1)':'{oy}*(ih/1920-1)',fps=30,setsar=1[v{k}]")
