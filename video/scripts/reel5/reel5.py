@@ -7,7 +7,7 @@ A, M, C = 1.3, 1.6, 1.95  # aberto, médio, fechado
 SEG = [
     (4.04, 6.70, C, C + 0.08, "Cinco erros que sabotam o emagrecimento"),
     (13.16, 17.12, A, A + 0.04, "Erro 1. Treinar uma hora e meia, duas horas, sem método."),
-    (17.96, 21.00, C, C + 0.04, "O tempo na academia não é resultado."),
+    (18.98, 21.00, C, C + 0.04, "O tempo na academia não é resultado."),
     (23.82, 25.12, M, M + 0.03, "Erro 2."),
     (30.94, 34.80, A, A + 0.04, "Carga muito leve, a última repetição sempre saindo igual à primeira."),
     (41.54, 43.32, M, M + 0.03, "Erro número 3"),
