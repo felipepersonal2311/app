@@ -11,14 +11,14 @@ SEG = [
     (23.82, 25.12, M, M + 0.03, "Erro 2."),
     (30.94, 34.80, A, A + 0.04, "Carga muito leve, a última repetição sempre saindo igual à primeira."),
     (41.54, 43.32, M, M + 0.03, "Erro número 3"),
-    (57.62, 61.62, A, A + 0.05, "Carga muito alta com movimento curto, amplitude curta."),
+    (57.62, 59.98, A, A + 0.04, "Carga muito alta com movimento curto."),
     (66.20, 71.12, M, M + 0.04, "Erro número 4, trocar de exercício, trocar tudo, toda semana,"),
     (72.96, 76.55, A, A + 0.04, "sem respeitar a progressão de carga, a progressão do treino."),
     (77.78, 80.50, C, C + 0.05, "Você não troca de treino, você progride o treino."),
     (83.88, 85.32, M, M + 0.03, "Erro número 5,"),
     (87.14, 88.62, A, A + 0.03, "falta de consistência."),
-    (108.80, 112.02, C, C + 0.05, "Treinar bem uma semana e sumir na outra, falta demais."),
-    (136.50, 136.96, A, A + 0.01, "E pra"),
+    (108.80, 111.86, C, C + 0.05, "Treinar bem uma semana e sumir na outra, falta demais."),
+    (136.50, 136.90, A, A + 0.01, "E pra"),
     (140.24, 142.36, A + 0.01, A + 0.08, "definir abdômen, pernas"),
     (142.96, 147.72, None, None, "e glúteos, comente método que eu te mando direct como funciona."),
 ]
@@ -46,8 +46,9 @@ for k, (a, b, z0, z1, _) in enumerate(SEG):
         Z = f"({z0}+({z1}-{z0})*clip(t/{d:.3f},0,1))"
     ox, oy = ROSTO
     nfr = round((INI[k] + d) * 30) - round(INI[k] * 30)
-    vf = (f"setpts=PTS-STARTPTS,scale=w='trunc(1080*{Z}/2)*2':h='trunc(1920*{Z}/2)*2':eval=frame:flags=lanczos,"
-          f"crop=1080:1920:'{ox}*(iw/1080-1)':'{oy}*(ih/1920-1)',fps=30,format=yuv420p10le")
+    Zt = Z.replace("t", "(on/30)")
+    vf = (f"setpts=PTS-STARTPTS,fps=30,scale=2160:3840:flags=lanczos,"
+          f"zoompan=z='{Zt}':x='{2*ox}-{2*ox}/zoom':y='{2*oy}-{2*oy}/zoom':d=1:s=1080x1920:fps=30,format=yuv420p10le")
     r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a}", "-i", F, "-t", f"{d}", "-an", "-vf", vf,
                         "-frames:v", str(nfr), "-f", "rawvideo", "-"], stdout=subprocess.PIPE, check=True)
     enc.stdin.write(r.stdout)
