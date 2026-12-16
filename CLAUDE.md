@@ -22,3 +22,4 @@ Scripts de referência: `video/scripts/reel2/` (SDR) e `video/scripts/reel3/` (H
 - **Textos grandes** animados (amarelo + branco, contorno) só nos pontos-chave; no CTA, "COMENTA MÉTODO" grande substitui a legenda (nunca os dois juntos) e não cobre o rosto.
 - **Sons** de transição bem baixos por baixo da voz; áudio original preservado.
 - Exportar 1080x1920, 30 fps, H.264, menos de 30 MB.
+- **Área segura do Reels**: o Instagram corta ~100 px de cada lado em celulares de tela comprida e cobre a parte de baixo com legenda/botões. Todo texto, lista ou gráfico fica dentro de x 120–940 e y 285–1550 (largura máx. 800 px).

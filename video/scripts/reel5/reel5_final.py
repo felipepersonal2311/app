@@ -55,7 +55,7 @@ def linhas(ls, rot=2):  # [(texto, cor, tamanho)]
     W = max(i.width for i in imgs); H = sum(i.height for i in imgs) - 30 * (len(imgs) - 1)
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0)); y = 0
     for i in imgs: out.alpha_composite(i, ((W - i.width) // 2, y)); y += i.height - 30
-    if out.width > 1000: out = out.resize((1000, int(out.height * 1000 / out.width)), Image.LANCZOS)
+    if out.width > 800: out = out.resize((800, int(out.height * 800 / out.width)), Image.LANCZOS)
     return out.rotate(rot, resample=Image.BICUBIC, expand=True) if rot else out
 def pilula(txt, cor_fundo, tam=54):
     f = fonte(tam); l, t, r, b = f.getbbox(txt)
@@ -65,9 +65,10 @@ def pilula(txt, cor_fundo, tam=54):
     im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
     d.rounded_rectangle((10, 10, w + 10, h + 10), h // 2, fill=cor_fundo)
     d.text((40 - l, 27 - t), txt, font=f, fill=BRANCO)
+    if im.width > 820: im = im.resize((820, int(im.height * 820 / im.width)), Image.LANCZOS)
     return im
 
-KW_Y, CAP_Y = 840, 1115
+KW_Y, CAP_Y = 850, 1055
 ERROS = [(2.5, 3.55, "TREINAR SEM MÉTODO"), (8.3, 9.37, "CARGA LEVE DEMAIS"), (13.33, 14.53, "AMPLITUDE CURTA"),
          (17.53, 18.95, "TROCAR TUDO TODA SEMANA"), (28.2, 29.77, "FALTA DE CONSISTÊNCIA")]
 TICK = [8.3, 13.33, 17.53, 28.2, 34.75]
@@ -127,15 +128,17 @@ def legenda(fr, t):
                 if w["i"] - 0.04 <= t < w["f"] + 0.05: sc *= 1.08
             else: sc = None
             esc.append(sc)
-        larg = [(w["img"].width - 24) * (sc or 1) for w, sc in zip(g, esc)]
-        x = (1080 - sum(larg) - 20 * (len(g) - 1)) / 2 + lado * 60 * (1 - ent)
+        base = sum(w["img"].width - 24 for w in g) + 20 * (len(g) - 1); k = min(1, 820 / base)
+        esc = [sc * k if sc else sc for sc in esc]
+        larg = [(w["img"].width - 24) * (sc or k) for w, sc in zip(g, esc)]
+        x = (1080 - sum(larg) - 20 * k * (len(g) - 1)) / 2 + lado * 50 * (1 - ent)
         for w, sc, lw in zip(g, esc, larg):
             if sc: cola(fr, w["img"], x + lw / 2, CAP_Y, sc, min(sai, 0.25 + 0.75 * ent))
-            x += lw + 20
+            x += lw + 20 * k
 
 # lista dos erros (embaixo), com ✓ quando o erro termina
-LX, LY, LH, LW = 110, 1320, 96, 880
-F_LISTA, F_NUM = fonte(58), fonte(46)
+LX, LY, LH, LW = 150, 1170, 74, 780
+F_LISTA, F_NUM = fonte(48), fonte(40)
 def lista(fr, t):
     if t < ERROS[0][0] + 0.9 or t >= CTA + 0.25: return
     afim = min(1, (CTA + 0.25 - t) / 0.25)
@@ -145,13 +148,13 @@ def lista(fr, t):
     d.rounded_rectangle((LX - 24, LY - 18, LX + LW, LY - 18 + hbox), 30, fill=(10, 14, 30, 150))
     for i in vis:
         p = ease((t - ERROS[i][0] - 0.9) / 0.3)
-        y = LY + i * LH; cx, cy = LX + 34, y + 40
+        y = LY + i * LH; cx, cy = LX + 30, y + 34
         feito = t >= TICK[i]; pt = ease((t - TICK[i]) / 0.25) if feito else 0
-        r = 33 * (1 + 0.25 * math.sin(math.pi * min(pt, 1)) if feito else 1)
+        r = 28 * (1 + 0.25 * math.sin(math.pi * min(pt, 1)) if feito else 1)
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=VERDE if feito else VERMELHO)
         if feito:
             k = min(1, pt * 1.5)
-            pts = [(cx - 15, cy + 1), (cx - 5, cy + 13), (cx + 16, cy - 12)]
+            pts = [(cx - 13, cy + 1), (cx - 4, cy + 11), (cx + 14, cy - 10)]
             seg = pts[:2] if k < 0.5 else pts
             if k < 0.5: seg = [pts[0], (pts[0][0] + (pts[1][0] - pts[0][0]) * k * 2, pts[0][1] + (pts[1][1] - pts[0][1]) * k * 2)]
             else: seg = [pts[0], pts[1], (pts[1][0] + (pts[2][0] - pts[1][0]) * (k - 0.5) * 2, pts[1][1] + (pts[2][1] - pts[1][1]) * (k - 0.5) * 2)]
@@ -159,7 +162,7 @@ def lista(fr, t):
         else:
             l_, t_, r_, b_ = F_NUM.getbbox(str(i + 1)); d.text((cx - (r_ + l_) / 2, cy - (b_ + t_) / 2), str(i + 1), font=F_NUM, fill=BRANCO)
         atual = not feito
-        d.text((LX + 92 + 40 * (1 - p), y + 4), ERROS[i][2], font=F_LISTA, fill=AMARELO if atual else BRANCO,
+        d.text((LX + 78 + 40 * (1 - p), y + 2), ERROS[i][2], font=F_LISTA, fill=AMARELO if atual else BRANCO,
                stroke_width=3, stroke_fill=PRETO)
     fr.alpha_composite(alpha(lay, afim))
 
@@ -168,18 +171,18 @@ def badge(fr, t):
         if not (ini <= t < ini + 0.9): continue
         p = (t - ini) / 0.28; s = 0.5 + 0.5 * ease_back(p)
         q = ease((t - ini - 0.6) / 0.3)  # voa para a lista
-        cx = 540 + (LX + 34 - 540) * q; cy = KW_Y + (LY + i * LH + 40 - KW_Y) * q
+        cx = 540 + (LX + 30 - 540) * q; cy = KW_Y + (LY + i * LH + 34 - KW_Y) * q
         cola(fr, BADGE[i], cx, cy, s * (1 - 0.6 * q), 1 - 0.7 * q)
 
 def quadro(t):
     fr = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    entra(fr, GANCHO, t, 0.0, 2.5, 540, 1000)
+    entra(fr, GANCHO, t, 0.0, 2.5, 540, 1010)
     badge(fr, t)
     for k, (ini, fim, im) in enumerate(PALAVRAS): entra(fr, im, t, ini, fim, 540, KW_Y, -1 if k % 2 == 0 else 1)
     legenda(fr, t); lista(fr, t)
-    entra(fr, CTA_TXT, t, CTA + 0.05, COMENTE, 540, 930)
+    entra(fr, CTA_TXT, t, CTA + 0.05, COMENTE, 540, 920)
     entra(fr, COMENTA, t, COMENTE, D + 1, 540, 960)
-    entra(fr, P40, t, CTA + 0.35, D + 1, 540, 1180 if t < COMENTE else 1210)
+    entra(fr, P40, t, CTA + 0.35, D + 1, 540, 1130 if t < COMENTE else 1160)
     return fr
 
 if "--quadro" in sys.argv:
