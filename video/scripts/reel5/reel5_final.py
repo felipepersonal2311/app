@@ -6,6 +6,8 @@ O, F, SAIDA, SFX = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 FPS = 30
 D = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", F], capture_output=True, text=True).stdout)
 pal = json.load(open(O + "/palavras.json"))
+VEL = 1.2
+for w in pal: w["i"] /= VEL; w["f"] /= VEL
 FIX = {"1": "UMA", "2": "DUAS", "direto": "DIRECT"}
 for w in pal:
     b = w["p"].strip(",.?"); 
@@ -16,7 +18,8 @@ A, M, C = 1.35, 1.7, 2.0
 CORTES = [(0.0, C, C + 0.1), (2.5, A, A + 0.05), (6.33, C, C + 0.06), (8.3, M, M + 0.03), (9.37, A, A + 0.05),
           (13.33, M, M + 0.03), (14.53, A, A + 0.05), (17.53, M, M + 0.04), (21.23, A, A + 0.05), (25.1, C, C + 0.06),
           (28.2, M, M + 0.03), (29.77, A, A + 0.03), (31.57, M, M + 0.06), (35.23, None, None)]
-CTA, COMENTE = 35.23, 37.40
+CORTES = [(t / VEL, a, b) for t, a, b in CORTES]
+CTA, COMENTE = 35.23 / VEL, 37.40 / VEL
 def zexpr():
     T = "(on/30)"; e = None
     for k in range(len(CORTES) - 1, -1, -1):
@@ -71,21 +74,23 @@ def pilula(txt, cor_fundo, tam=54):
 KW_Y, CAP_Y = 850, 1055
 ERROS = [(2.5, 3.55, "TREINAR SEM MÉTODO"), (8.3, 9.37, "CARGA LEVE DEMAIS"), (13.33, 14.53, "AMPLITUDE CURTA"),
          (17.53, 18.95, "TROCAR TUDO TODA SEMANA"), (28.2, 29.77, "FALTA DE CONSISTÊNCIA")]
-TICK = [8.3, 13.33, 17.53, 28.2, 34.75]
+ERROS = [(a / VEL, b / VEL, n) for a, b, n in ERROS]
+TICK = [t / VEL for t in [8.3, 13.33, 17.53, 28.2, 34.75]]
 BADGE = [pilula(f"ERRO {i + 1}", VERMELHO, 110) for i in range(5)]
 PALAVRAS = [  # (ini, fim, imagem)
-    (5.65, 6.33, linhas([("SEM MÉTODO", AMARELO, 110)])),
+    (5.68, 6.33, linhas([("SEM MÉTODO", AMARELO, 110)])),
     (6.40, 8.30, linhas([("TEMPO NA ACADEMIA", BRANCO, 90), ("NÃO É RESULTADO", AMARELO, 90)])),
-    (9.50, 10.70, linhas([("CARGA LEVE", AMARELO, 110)])),
-    (10.80, 13.33, linhas([("ÚLTIMA REPETIÇÃO", BRANCO, 90), ("IGUAL À PRIMEIRA", AMARELO, 90)])),
-    (14.60, 16.40, linhas([("CARGA ALTA", AMARELO, 110)])),
+    (9.50, 10.52, linhas([("CARGA LEVE", AMARELO, 110)])),
+    (10.52, 13.33, linhas([("ÚLTIMA REPETIÇÃO", BRANCO, 90), ("IGUAL À PRIMEIRA", AMARELO, 90)])),
+    (14.60, 15.62, linhas([("CARGA ALTA", AMARELO, 110)])),
     (16.45, 17.53, linhas([("AMPLITUDE CURTA", AMARELO, 110)])),
-    (19.00, 21.23, linhas([("TROCAR TUDO", BRANCO, 96), ("TODA SEMANA", AMARELO, 96)])),
-    (21.30, 25.10, linhas([("SEM PROGRESSÃO", AMARELO, 110)])),
-    (25.20, 28.20, linhas([("VOCÊ PROGRIDE", BRANCO, 96), ("O TREINO", AMARELO, 96)])),
+    (19.94, 21.23, linhas([("TROCAR TUDO", BRANCO, 96), ("TODA SEMANA", AMARELO, 96)])),
+    (22.60, 25.10, linhas([("SEM PROGRESSÃO", AMARELO, 110)])),
+    (27.00, 28.20, linhas([("VOCÊ PROGRIDE", BRANCO, 96), ("O TREINO", AMARELO, 96)])),
     (29.85, 31.57, linhas([("FALTA DE", BRANCO, 96), ("CONSISTÊNCIA", AMARELO, 96)])),
-    (31.65, 35.15, linhas([("UMA SEMANA SIM,", BRANCO, 90), ("OUTRA NÃO", AMARELO, 90)])),
+    (31.65, 34.35, linhas([("UMA SEMANA SIM,", BRANCO, 90), ("OUTRA NÃO", AMARELO, 90)])),
 ]
+PALAVRAS = [(a / VEL, b / VEL, im) for a, b, im in PALAVRAS]
 GANCHO = linhas([("5 ERROS", AMARELO, 210), ("QUE SABOTAM O", BRANCO, 92), ("EMAGRECIMENTO", BRANCO, 92)])
 CTA_TXT = linhas([("ABDÔMEN, PERNAS E GLÚTEOS", BRANCO, 84), ("DEFINIDOS", AMARELO, 120)])
 COMENTA = linhas([("COMENTA", BRANCO, 110), ("MÉTODO", AMARELO, 190)])
@@ -102,7 +107,7 @@ def entra(fr, im, t, ini, fim, cx, cy, lado=0):
 # legendas (fala exata; sem "erro N", sem o gancho e sem o CTA, que têm texto grande)
 def fora(w):
     m = (w["i"] + w["f"]) / 2
-    return m < 2.5 or m >= CTA or any(a <= m < b for a, b, _ in ERROS)
+    return m < ERROS[0][0] or m >= CTA or any(a <= m < b for a, b, _ in ERROS) or any(a - 0.05 <= m < b for a, b, _ in PALAVRAS)
 F_LEG = fonte(72)
 leg = [w for w in pal if not fora(w)]
 grupos, cur = [], []
@@ -117,7 +122,7 @@ for g in grupos:
 def legenda(fr, t):
     for gi, g in enumerate(grupos):
         ini = g[0]["i"]; prox = grupos[gi + 1][0]["i"] if gi + 1 < len(grupos) else CTA
-        fim = min(prox, g[-1]["f"] + 0.5, CTA)
+        fim = min(prox, g[-1]["f"] + 0.5, CTA, min([a for a, b, _ in PALAVRAS if a > ini] + [CTA]))
         if not (ini - 0.05 <= t < fim): continue
         lado = -1 if gi % 2 == 0 else 1
         ent = ease((t - ini + 0.05) / 0.18); sai = min(max((fim - t) / 0.08, 0), 1)
@@ -176,7 +181,7 @@ def badge(fr, t):
 
 def quadro(t):
     fr = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    entra(fr, GANCHO, t, 0.0, 2.5, 540, 1010)
+    entra(fr, GANCHO, t, 0.0, ERROS[0][0], 540, 1010)
     badge(fr, t)
     for k, (ini, fim, im) in enumerate(PALAVRAS): entra(fr, im, t, ini, fim, 540, KW_Y, -1 if k % 2 == 0 else 1)
     legenda(fr, t); lista(fr, t)
