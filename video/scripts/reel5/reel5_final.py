@@ -196,7 +196,10 @@ enc.stdin.close(); enc.wait()
 
 # ---------------- montagem ----------------
 MAT = "scale=out_color_matrix=bt709:out_range=tv"
-fc = [f"[0:v]fps=30,scale=2160:3840:flags=lanczos,zoompan=z='{zexpr()}':x='960-960/zoom':y='960-960/zoom':d=1:s=1080x1920:fps=30,setsar=1[vz]",
+# tratamento pedido pelo Felipe: menos brilho, mais contraste (só na luminância, pele preservada) + nitidez
+_N = "clip((val-16)/219,0,1)"; _G = f"pow({_N},1.13)"
+GRADE = f"hqdn3d=1:1:2:2,lutyuv=y='16+219*clip(({_G})*0.75+0.25*({_G})*({_G})*(3-2*({_G})),0,1)',eq=saturation=1.04"
+fc = [f"[0:v]fps=30,{GRADE},scale=2160:3840:flags=lanczos,zoompan=z='{zexpr()}':x='960-960/zoom':y='960-960/zoom':d=1:s=1080x1920:fps=30,unsharp=5:5:0.55:5:5:0,setsar=1[vz]",
       f"[1:v]{MAT},format=yuva420p[tx]", "[vz][tx]overlay=0:0:shortest=1,format=yuv420p[out]"]
 SONS = [(0.05, "whoosh.wav", 0.16)]
 for ini, _, _ in ERROS: SONS += [(ini, "erro.wav", 0.14), (ini + 0.62, "whoosh.wav", 0.1)]
@@ -211,7 +214,7 @@ for j, (t, f, vol) in enumerate(SONS):
     fc.append(f"[{3 + j}:a]aresample=44100,aformat=channel_layouts=stereo,volume={vol},adelay={int(t * 1000)}:all=1[s{j}]")
 fc.append("[voz][mu]" + "".join(f"[s{j}]" for j in range(len(SONS))) + f"amix=inputs={2 + len(SONS)}:duration=first:normalize=0,alimiter=limit=0.95[aout]")
 cmd = ["ffmpeg", "-v", "error", "-y", *inp, "-filter_complex", ";".join(fc), "-map", "[out]", "-map", "[aout]",
-       "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p",
+       "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "5300k", "-bufsize", "10600k", "-tune", "film", "-profile:v", "high", "-pix_fmt", "yuv420p",
        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{D:.3f}", SAIDA]
 subprocess.run(cmd, check=True)
