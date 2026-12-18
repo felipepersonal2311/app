@@ -107,10 +107,11 @@ def zexpr():
 def pos(fw, fh, alvo_y):  # rosto (fração da fonte) -> canto do recorte
     return (f"clip({fw}*iw-0.5*iw/zoom,0,iw-iw/zoom)", f"clip({fh}*ih-{alvo_y / 1920}*ih/zoom,0,ih-ih/zoom)")
 xa, ya = pos(0.56, 0.40, 720)       # plano aberto: rosto em y≈720
+_, yp = pos(0.56, 0.40, 640)        # durante os prints: rosto em y≈640
 xc, yc = pos(0.43, 0.305, 586)      # plano fechado: posição natural
 xb, yb = pos(0.44, 0.42, 600)       # CTA, plano aberto: rosto mais alto para o COMENTA MÉTODO ficar abaixo do queixo
 XZ = f"if(lt(on/30,{T[5]:.3f}),{xa},if(lt(on/30,{TC:.3f}),{xb},{xc}))"
-YZ = f"if(lt(on/30,{T[5]:.3f}),{ya},if(lt(on/30,{TC:.3f}),{yb},{yc}))"
+YZ = f"if(lt(on/30,{T[3]:.3f}),{ya},if(lt(on/30,{T[5]:.3f}),{yp},if(lt(on/30,{TC:.3f}),{yb},{yc})))"
 
 # ---------------- gráficos ----------------
 ANTON = O + "/Anton.ttf"; MONT = O + "/Montserrat-800.woff"
@@ -154,8 +155,8 @@ DESTAQUES = [
     destaque([("NÃO PRECISA", BRANCO, 96), ("DE 2 HORAS", AMARELO, 110)]),
     destaque([("40 MINUTOS SÃO", AMARELO, 100), ("O SUFICIENTE", BRANCO, 96)]),
     destaque([("FAZ IGUAL", BRANCO, 100), ("A CAROL", AMARELO, 110)]),
-    destaque([("TREINO DENTRO", BRANCO, 96), ("DO TEMPO DELA", AMARELO, 100)]),
-    destaque([("E A DANI,", BRANCO, 100), ("COM 1 SEMANA", AMARELO, 106)]),
+    destaque([("TREINO DENTRO DO TEMPO DELA", AMARELO, 96)], maxh=100),
+    destaque([("E A DANI, COM 1 SEMANA", AMARELO, 96)], maxh=100),
 ]
 COMENTA = destaque([("COMENTA", BRANCO, 100), ("MÉTODO", AMARELO, 170)], maxh=250)
 CTA_Y, CAP_Y, CAP_Y_CTA = 1080, 1095, 1290
@@ -174,7 +175,20 @@ def print_img(nome, maxw=820, maxh=380):
     sh = Image.new("RGBA", out.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((20, 26, im.width + 20, im.height + 26), 26, fill=(0, 0, 0, 140))
     out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10))); out.alpha_composite(im, (20, 20))
     return out
-PRINTS = [(PRINT_C, print_img("carol.png")), (PRINT_D, print_img("dani.png"))]
+# print inteiro (conversa real); depois de um tempo aproxima devagar na mensagem
+def moldura(im):
+    m = Image.new("L", im.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, im.width - 1, im.height - 1), 26, fill=255)
+    im = im.copy(); im.putalpha(m)
+    out = Image.new("RGBA", (im.width + 40, im.height + 40), (0, 0, 0, 0))
+    sh = Image.new("RGBA", out.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((20, 26, im.width + 20, im.height + 26), 26, fill=(0, 0, 0, 140))
+    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10))); out.alpha_composite(im, (20, 20))
+    return out
+def print_quadro(im, alvo, p):  # p: 0 = print inteiro, 1 = recorte na mensagem
+    x0, y0, x1, y1 = [a + (b - a) * p for a, b in zip((0, 0, im.width, im.height), alvo)]
+    k = min(800 / (x1 - x0), 540 / (y1 - y0))
+    return moldura(im.crop((int(x0), int(y0), int(x1), int(y1))).resize((int((x1 - x0) * k), int((y1 - y0) * k)), Image.LANCZOS))
+PRINTS = [(PRINT_C, Image.open(O + "/carol.jpg").convert("RGBA"), (0, 290, 1179, 884), 0.9),
+          (PRINT_D, Image.open(O + "/dani.jpg").convert("RGBA"), (0, 560, 1179, 1100), 1.6)]
 PRINT_BASE = 1550 + 20  # borda de baixo do print (com sombra) fica em y 1550
 
 # ---------------- legendas ----------------
@@ -187,7 +201,7 @@ grupos, cur = [], []
 def larg(ws): return sum(F_LEG.getlength(w["p"]) for w in ws) + 16 * len(ws)
 for w in leg:
     quebra = cur and (w["i"] - cur[-1]["f"] > 0.35 or re.search(r"[.?!]$", cur[-1]["p"])
-                      or (re.search(r",$", cur[-1]["p"]) and len(cur) >= 3) or larg(cur + [w]) > 1500
+                      or (re.search(r",$", cur[-1]["p"]) and len(cur) >= 3) or larg(cur + [w]) > (790 if T[3] <= w["i"] < T[5] else 1500)
                       or any(cur[-1]["f"] <= c <= w["i"] + 0.05 for c in T[1:] + [TC]))
     if quebra: grupos.append(cur); cur = []
     cur.append(w)
@@ -207,20 +221,20 @@ def legenda(fr, t):
         ini = g[0]["i"]; prox = grupos[gi + 1][0]["i"] if gi + 1 < len(grupos) else D
         fim = min(prox, g[-1]["f"] + 0.35)
         if not (ini - 0.05 <= t < fim): continue
-        cy = CAP_Y_CTA if ini >= T[5] else CAP_Y
+        cy = CAP_Y_CTA if ini >= T[5] else (975 if T[3] <= ini < T[5] else CAP_Y)
         sai = min(max((fim - t) / 0.08, 0), 1)
         nl = 1 + max(w["ln"] for w in g); lh = 76
         for ln in range(nl):
             ws = [w for w in g if w["ln"] == ln]
-            W = sum(w["img"].width - 24 for w in ws) + 14 * (len(ws) - 1); k = min(1, 800 / W)
+            W = sum(w["img"].width - 24 for w in ws) + 24 * (len(ws) - 1); k = min(1, 800 / W)
             x = (1080 - W * k) / 2; y = cy + (ln - (nl - 1) / 2) * lh
             for w in ws:
                 lw = (w["img"].width - 24) * k
                 if t >= w["i"] - 0.04:
                     p = (t - w["i"] + 0.04) / 0.14
-                    s = k * (1.18 - 0.18 * ease_back(p))
+                    s = k * (1.08 - 0.08 * ease_back(p))
                     cola(fr, w["img"], x + lw / 2, y, s, min(ease(p * 2), sai))
-                x += lw + 14 * k
+                x += lw + 24 * k
         return
 
 # ---------------- quadro a quadro ----------------
@@ -231,13 +245,14 @@ def quadro(t):
         a, b = T[k], T[k + 1]
         if a <= t < b:
             p = (t - a) / 0.3
-            cola(fr, im, 540, TOP_Y, 0.7 + 0.3 * ease_back(p), min(ease(p * 1.6), (b - t) / 0.1))
+            cola(fr, im, 540, TOP_Y if k < 3 else 345, 0.7 + 0.3 * ease_back(p), min(ease(p * 1.6), (b - t) / 0.1))
     if t >= T[5]:  # CTA: COMENTA MÉTODO até o fim, abaixo do rosto
         p = (t - T[5]) / 0.35; pm = (t - MET["i"]) / 0.25
         s = (0.7 + 0.3 * ease_back(p)) * (1 + 0.1 * math.sin(math.pi * min(max(pm, 0), 1)))
         cola(fr, COMENTA, 540, CTA_Y, s, ease(p * 1.6))
-    for (a, b), im in PRINTS:
+    for (a, b), src, alvo, espera in PRINTS:
         if a <= t < b:
+            im = print_quadro(src, alvo, ease((t - a - espera) / 0.7) if t > a + espera else 0)
             p = (t - a) / 0.3; q = (b - t) / 0.2
             cy = PRINT_BASE - im.height / 2 + 120 * (1 - ease(p))
             cola(fr, im, 540, cy, 0.94 + 0.06 * ease(p), min(ease(p * 1.5), q))
