@@ -86,7 +86,7 @@ pal = txt
 T = [0.0, novo_ini(9.26), novo_ini(14.33), novo_ini(22.34), novo_ini(25.28), novo_ini(34.85)]
 TC = novo_ini(36.25)          # plano fechado (CTA)
 MET = next(w for w in pal if w["p"].lower().startswith("método") and w["i"] > T[5])
-PRINT_C = (T[3], T[4]); PRINT_D = (T[4], T[5] - 0.35)
+PRINT_C = (T[2], T[4]); PRINT_D = (T[4], T[5] - 0.1)
 # trechos em que a fala repete o texto de destaque: sai da legenda
 ESCONDE = [(novo_ini(2.20), novo_ini(4.25)), (novo_ini(14.33), novo_ini(15.75)), (novo_ini(25.28), novo_ini(26.72))]
 
@@ -111,7 +111,7 @@ _, yp = pos(0.56, 0.40, 640)        # durante os prints: rosto em y≈640
 xc, yc = pos(0.43, 0.305, 586)      # plano fechado: posição natural
 xb, yb = pos(0.44, 0.42, 600)       # CTA, plano aberto: rosto mais alto para o COMENTA MÉTODO ficar abaixo do queixo
 XZ = f"if(lt(on/30,{T[5]:.3f}),{xa},if(lt(on/30,{TC:.3f}),{xb},{xc}))"
-YZ = f"if(lt(on/30,{T[3]:.3f}),{ya},if(lt(on/30,{T[5]:.3f}),{yp},if(lt(on/30,{TC:.3f}),{yb},{yc})))"
+YZ = f"if(lt(on/30,{T[2]:.3f}),{ya},if(lt(on/30,{T[5]:.3f}),{yp},if(lt(on/30,{TC:.3f}),{yb},{yc})))"
 
 # ---------------- gráficos ----------------
 ANTON = O + "/Anton.ttf"; MONT = O + "/Montserrat-800.woff"
@@ -154,7 +154,7 @@ TOP_Y = 385
 DESTAQUES = [
     destaque([("NÃO PRECISA", BRANCO, 96), ("DE 2 HORAS", AMARELO, 110)]),
     destaque([("40 MINUTOS SÃO", AMARELO, 100), ("O SUFICIENTE", BRANCO, 96)]),
-    destaque([("FAZ IGUAL", BRANCO, 100), ("A CAROL", AMARELO, 110)]),
+    destaque([("FAZ IGUAL A CAROL", AMARELO, 96)], maxh=100),
     destaque([("TREINO DENTRO DO TEMPO DELA", AMARELO, 96)], maxh=100),
     destaque([("E A DANI, COM 1 SEMANA", AMARELO, 96)], maxh=100),
 ]
@@ -187,8 +187,8 @@ def print_quadro(im, alvo, p):  # p: 0 = print inteiro, 1 = recorte na mensagem
     x0, y0, x1, y1 = [a + (b - a) * p for a, b in zip((0, 0, im.width, im.height), alvo)]
     k = min(800 / (x1 - x0), 540 / (y1 - y0))
     return moldura(im.crop((int(x0), int(y0), int(x1), int(y1))).resize((int((x1 - x0) * k), int((y1 - y0) * k)), Image.LANCZOS))
-PRINTS = [(PRINT_C, Image.open(O + "/carol.jpg").convert("RGBA"), (0, 290, 1179, 884), 0.9),
-          (PRINT_D, Image.open(O + "/dani.jpg").convert("RGBA"), (0, 560, 1179, 1100), 1.6)]
+PRINTS = [(PRINT_C, Image.open(O + "/carol.jpg").convert("RGBA"), (0, 290, 1179, 884), 2.0),
+          (PRINT_D, Image.open(O + "/dani.jpg").convert("RGBA"), (0, 560, 1179, 1100), 1.0)]
 PRINT_BASE = 1550 + 20  # borda de baixo do print (com sombra) fica em y 1550
 
 # ---------------- legendas ----------------
@@ -201,7 +201,7 @@ grupos, cur = [], []
 def larg(ws): return sum(F_LEG.getlength(w["p"]) for w in ws) + 16 * len(ws)
 for w in leg:
     quebra = cur and (w["i"] - cur[-1]["f"] > 0.35 or re.search(r"[.?!]$", cur[-1]["p"])
-                      or (re.search(r",$", cur[-1]["p"]) and len(cur) >= 3) or larg(cur + [w]) > (790 if T[3] <= w["i"] < T[5] else 1500)
+                      or (re.search(r",$", cur[-1]["p"]) and len(cur) >= 3) or larg(cur + [w]) > (790 if T[2] <= w["i"] < T[5] else 1500)
                       or any(cur[-1]["f"] <= c <= w["i"] + 0.05 for c in T[1:] + [TC]))
     if quebra: grupos.append(cur); cur = []
     cur.append(w)
@@ -220,8 +220,9 @@ def legenda(fr, t):
     for gi, g in enumerate(grupos):
         ini = g[0]["i"]; prox = grupos[gi + 1][0]["i"] if gi + 1 < len(grupos) else D
         fim = min(prox, g[-1]["f"] + 0.35)
+        if ini < PRINT_C[0]: fim = min(fim, PRINT_C[0])  # legenda baixa não fica por cima do print
         if not (ini - 0.05 <= t < fim): continue
-        cy = CAP_Y_CTA if ini >= T[5] else (975 if T[3] <= ini < T[5] else CAP_Y)
+        cy = CAP_Y_CTA if ini >= T[5] else (975 if T[2] <= ini < T[5] else CAP_Y)
         sai = min(max((fim - t) / 0.08, 0), 1)
         nl = 1 + max(w["ln"] for w in g); lh = 76
         for ln in range(nl):
@@ -245,7 +246,7 @@ def quadro(t):
         a, b = T[k], T[k + 1]
         if a <= t < b:
             p = (t - a) / 0.3
-            cola(fr, im, 540, TOP_Y if k < 3 else 345, 0.7 + 0.3 * ease_back(p), min(ease(p * 1.6), (b - t) / 0.1))
+            cola(fr, im, 540, TOP_Y if k < 2 else 345, 0.7 + 0.3 * ease_back(p), min(ease(p * 1.6), (b - t) / 0.1))
     if t >= T[5]:  # CTA: COMENTA MÉTODO até o fim, abaixo do rosto
         p = (t - T[5]) / 0.35; pm = (t - MET["i"]) / 0.25
         s = (0.7 + 0.3 * ease_back(p)) * (1 + 0.1 * math.sin(math.pi * min(max(pm, 0), 1)))
