@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 O, SAIDA, SFX = sys.argv[1:4]
 QUADROS = [float(x) for x in sys.argv[sys.argv.index("--quadro") + 1:]] if "--quadro" in sys.argv else None
 FPS, W, H = 30, 1080, 1920
+VEL = 1.15  # vídeo inteiro acelerado na exportação (atempo mantém o tom da voz)
 SW, SH = 720, 1280
 FALA, ALFA = O + "/fala.mp4", O + "/alfa.mkv"
 POLIA, BANCO = O + "/IMG_4732.mp4", O + "/IMG_4709.mp4"
@@ -136,9 +137,9 @@ LISTA = [(60.10, "TREINO BEM MONTADO"), (61.45, "+ ALIMENTAÇÃO"), (62.15, "+ A
 LISTA_FIM = 63.05
 LISTA_IMG = [texto_img(t, fonte(86), AMARELO if k == 0 else BRANCO, 5) for k, (_, t) in enumerate(LISTA)]
 ATRAS = [  # texto atrás da cabeça: (ini, fim, [(texto, cor, tamanho)])
-    (4.62, 6.86, [("NÃO ACABA", BRANCO, 250)], 0.10),
-    (16.55, 18.30, [("PTOSE", AMARELO, 330)], 0.25),
-    (53.62, 58.90, [("CARGA E", BRANCO, 200), ("PROGRESSÃO", AMARELO, 220)], -0.10),
+    (4.62, 6.86, [("NÃO ACABA", BRANCO, 250)], -0.18),
+    (16.55, 18.30, [("PTOSE", AMARELO, 330)], -0.05),
+    (53.62, 58.90, [("CARGA E", BRANCO, 200), ("PROGRESSÃO", AMARELO, 220)], -0.30),
 ]
 ATRAS = [(a, b, (linhas(ls, maxw=800), off)) for a, b, ls, off in ATRAS]
 SELO_POLIA, SELO_BANCO = pilula("NA POLIA", VERMELHO, 52), pilula("DEITADO NO BANCO", VERMELHO, 52)
@@ -369,12 +370,13 @@ lab = []
 for k, (f, t, g) in enumerate(sfx):
     ms = int(max(t, 0) * 1000)
     fc.append(f"[{3 + k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={g},adelay={ms}|{ms}[s{k}]"); lab.append(f"[s{k}]")
-fc.append(f"[voz][md]{''.join(lab)}amix=inputs={2 + len(sfx)}:normalize=0:duration=first,alimiter=limit=0.89[a]")
+fc.append(f"[voz][md]{''.join(lab)}amix=inputs={2 + len(sfx)}:normalize=0:duration=first,atempo={VEL},alimiter=limit=0.89[a]")
+fc.append(f"[0:v]setpts=PTS/{VEL},fps=30[v]")
 # ganho da voz para -14 LUFS (só volume, sem processar)
 m = subprocess.run(["ffmpeg", "-i", FALA, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
 I = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", m)[-1]); g = min(-14.5 - I, 10)
 fc[0] = fc[0].replace("VOLDB", f"{g:.2f}dB")
-subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "0:v", "-map", "[a]", "-t", f"{D:.3f}",
+subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]", "-t", f"{D / VEL:.3f}",
                 "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-maxrate", "2900k", "-bufsize", "5800k", "-pix_fmt", "yuv420p",
                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", SAIDA], check=True)
