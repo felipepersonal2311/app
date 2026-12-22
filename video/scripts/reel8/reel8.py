@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 O, SAIDA, SFX = sys.argv[1:4]
 QUADROS = [float(x) for x in sys.argv[sys.argv.index("--quadro") + 1:]] if "--quadro" in sys.argv else None
 FPS, W, H = 30, 1080, 1920
-VEL = 1.15  # vídeo inteiro acelerado na exportação (atempo mantém o tom da voz)
+VEL = 1.10  # vídeo inteiro acelerado na exportação (atempo mantém o tom da voz)
 SW, SH = 720, 1280
 FALA, ALFA = O + "/fala.mp4", O + "/alfa.mkv"
 POLIA, BANCO = O + "/IMG_4732.mp4", O + "/IMG_4709.mp4"
