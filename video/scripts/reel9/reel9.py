@@ -1,7 +1,8 @@
-# Reel 9 — abdominal no banco: título fixo, checklist (1 por vez, no topo das repetições) e frase final.
-# Vídeo sem aceleração e sem mexer na cor (só escala + leve deslocamento para baixo). Áudio com redução de ruído.
+# Reel 9 — abdominal no banco: título fixo, checklist (1 por vez, no topo das repetições), frase final e CTA de seguir.
+# Zooms (punch no início e a cada item), palavras grandes atrás do corpo (recorte RVM: alfa.mkv), batida + ruído da academia reduzido.
+# Vídeo sem aceleração e sem mexer na cor (só escala/zoom em RGB com ida e volta bt709 exata).
 # Uso: python3 reel9.py <pasta> <video> <saida.mp4> [--quadro t ...]
-import subprocess, sys
+import subprocess, sys, math, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 O, SRC, SAIDA = sys.argv[1:4]
 QUADROS = [float(x) for x in sys.argv[sys.argv.index("--quadro") + 1:]] if "--quadro" in sys.argv else None
@@ -11,8 +12,8 @@ SERIE_FIM = 20.8
 CLIQUE = 22.25
 D = FIM - INI
 DESC = 100                     # desce o vídeo 100 px para o título não encostar na anilha no topo do movimento
-ITENS_T = [1.4, 4.53, 7.33, 10.23]   # topos de repetição
-FRASE_T = 13.93
+ITENS_T = [1.4, 4.53, 7.33, 12.5]    # topos de repetição (o 4º quando as repetições começam a ficar lentas)
+FRASE_T = 15.8
 
 ANTON = O + "/Anton.ttf"
 def f(n): return ImageFont.truetype(ANTON, n)
@@ -126,34 +127,102 @@ def quadro(t):
     final(fr, t)
     return fr
 
-def base_filtro():
-    # vídeo: escala para 1080 de largura, desce 80 px; a faixa de cima é o próprio topo do vídeo espelhado e desfocado
-    return (f"[0:v]trim={INI}:{FIM},setpts=PTS-STARTPTS,fps=30,scale=1080:1920:flags=lanczos,setsar=1,split[a][b];"
-            f"[b]crop=1080:{DESC}:0:0,vflip,boxblur=12:2[topo];"
-            f"[a]crop=1080:{H - DESC}:0:0[meio];[topo][meio]vstack[v0]")
+# ---------------- palavras grandes ATRÁS do corpo ----------------
+def gigante(txt, tam, cor, maxw):
+    return bloco([(txt, cor, tam)], maxw=maxw)
+ATRAS = [  # (texto, início, fim, centro x, centro y)
+    (gigante("ABDÔMEN", 300, BRANCO, 820), 0.0, 1.3, 540, 640),
+    (gigante("TENSÃO", 230, AMARELO, 460), ITENS_T[0], ITENS_T[0] + 2.2, 355, 650),
+    (gigante("TEMPO", 230, AMARELO, 460), ITENS_T[1], ITENS_T[1] + 2.2, 355, 650),
+    (gigante("INTERVALO", 230, AMARELO, 460), ITENS_T[2], ITENS_T[2] + 2.2, 355, 650),
+    (gigante("FALHA", 250, AMARELO, 460), ITENS_T[3], FRASE_T - 0.15, 355, 650),
+]
+def atras(t):
+    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); tem = False
+    for im, t0, t1, cx, cy in ATRAS:
+        if t0 <= t < t1:
+            p = (t - t0) / 0.3; q = (t1 - t) / 0.25
+            cola(fr, im, cx, cy, 1.25 - 0.25 * ease(p), min(ease(p * 1.4), ease(q))); tem = True
+    return fr if tem else None
 
+# ---------------- zoom ----------------
+# ponto do topo da anilha (base 1080x1920, x 490, y 381) fica sempre em y 470: a anilha nunca encosta no título
+P0, A0 = (490.0, 381.0), (490.0, 470.0)
+def zoom(t):
+    def seg(t, t0, t1, z0, z1, e=ease): return z0 + (z1 - z0) * e((t - t0) / (t1 - t0))
+    if t < 0.35: return seg(t, 0, 0.35, 1.45, 1.18)                  # gancho: abre de perto
+    if t < ITENS_T[0]: return seg(t, 0.35, ITENS_T[0], 1.18, 1.10, lambda x: x)
+    base = [1.22, 1.08, 1.25, 1.12]
+    for k in range(4):
+        t0 = ITENS_T[k]; t1 = ITENS_T[k + 1] if k < 3 else FRASE_T
+        if t0 <= t < t1:
+            ant = zoom(t0 - 1e-3)
+            if t < t0 + 0.15: return seg(t, t0, t0 + 0.15, ant, base[k] + 0.10)       # soco
+            if t < t0 + 1.2: return seg(t, t0 + 0.15, t0 + 1.2, base[k] + 0.10, base[k])
+            return seg(t, t0 + 1.2, t1, base[k], base[k] + 0.03, lambda x: x)      # deriva lenta
+    if t < FRASE_T + 0.6: return seg(t, FRASE_T, FRASE_T + 0.6, zoom(FRASE_T - 1e-3), 1.0)
+    return 1.0                                                        # pés logo acima da frase final: sem zoom
+def matriz(z):
+    k = 1.5 * z   # fonte 720x1280 -> 1080x1920
+    return np.float32([[k, 0, A0[0] - P0[0] * z], [0, k, A0[1] - P0[1] * z]])
+
+def leitor(path, pix, w, h, extra=""):
+    vf = "fps=30" + extra
+    return subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-t", str(D), "-vf", vf, "-f", "rawvideo", "-pix_fmt", pix, "-"], stdout=subprocess.PIPE)
+def compoe(rgb, alfa, t):
+    M = matriz(zoom(t))
+    v = cv2.warpAffine(rgb, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101)
+    topo = int(math.ceil(max(0, M[1, 2]))) + 2       # faixa de cima sem vídeo (reflexo): desfoca
+    if topo > 2: v[:topo] = cv2.GaussianBlur(v[:topo + 40], (0, 0), 18)[:topo]
+    out = v.astype(np.float32)
+    at = atras(t)
+    if at is not None:
+        a = cv2.warpAffine(alfa, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT).astype(np.float32) / 255
+        tx = np.asarray(at, np.float32); ta = tx[..., 3:] / 255 * (1 - a[..., None])
+        out = out * (1 - ta) + tx[..., :3] * ta
+    fr = np.asarray(quadro(t), np.float32); fa = fr[..., 3:] / 255
+    out = out * (1 - fa) + fr[..., :3] * fa
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+DEC = ",scale=in_color_matrix=bt709:in_range=tv:flags=accurate_rnd+full_chroma_int"
 if QUADROS is not None:
     for q in QUADROS:
-        bg = O + "/_bg.png"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(q), "-i", SRC, "-filter_complex",
-                        base_filtro().replace(f"trim={INI}:{FIM},", ""), "-map", "[v0]", "-frames:v", "1", bg], check=True)
-        im = Image.open(bg).convert("RGBA"); im.alpha_composite(quadro(q)); im.convert("RGB").save(f"{O}/q_{q:04.1f}.png")
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(q), "-i", SRC, "-frames:v", "1", "-vf", DEC[1:], "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+        al = subprocess.run(["ffmpeg", "-v", "error", "-i", O + "/alfa.mkv", "-vf", f"select=eq(n\\,{int(round(q * 30))})", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+        img = compoe(np.frombuffer(r, np.uint8).reshape(1280, 720, 3), np.frombuffer(al, np.uint8).reshape(1280, 720), q)
+        Image.fromarray(img).save(f"{O}/q_{q:04.1f}.png")
     sys.exit()
 
-TXT = O + "/textos.mov"
-p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                      "-c:v", "qtrle", TXT], stdin=subprocess.PIPE)
-for i in range(int(round(D * FPS))): p.stdin.write(quadro(i / FPS).tobytes())
-p.stdin.close(); p.wait()
-fc = base_filtro() + ";[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p[tx];" \
-     "[v0][tx]overlay=0:0:format=yuv420,format=yuv420p[v];" \
-     f"[0:a]atrim={INI}:{FIM},asetpts=PTS-STARTPTS,highpass=f=80,afftdn=nr=14:nf=-40:tn=1,afftdn=nr=6:nf=-48," \
-     f"afade=t=in:d=0.15,afade=t=out:st={D - 0.4:.2f}:d=0.4[a0];" \
-     f"[2:a]volume=0.12,adelay={int(SERIE_FIM * 1000)}|{int(SERIE_FIM * 1000)}[s1];[3:a]volume=0.35,adelay={int(CLIQUE * 1000)}|{int(CLIQUE * 1000)}[s2];" \
-     "[a0][s1][s2]amix=inputs=3:normalize=0:duration=first[a]"
+VID = O + "/video.mkv"
+dec = leitor(SRC, "rgb24", 720, 1280, DEC); dal = leitor(O + "/alfa.mkv", "gray", 720, 1280)
+enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                        "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+                        "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "9000k", "-bufsize", "18000k",
+                        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", VID], stdin=subprocess.PIPE)
+n = int(round(D * FPS)); alfa = np.zeros((1280, 720), np.uint8)
+for i in range(n):
+    b = dec.stdout.read(720 * 1280 * 3)
+    if len(b) < 720 * 1280 * 3: break
+    ba = dal.stdout.read(720 * 1280)
+    if len(ba) == 720 * 1280: alfa = np.frombuffer(ba, np.uint8).reshape(1280, 720)
+    enc.stdin.write(compoe(np.frombuffer(b, np.uint8).reshape(1280, 720, 3), alfa, i / FPS).tobytes())
+    if i % 120 == 0: print(i, flush=True)
+enc.stdin.close(); enc.wait()
+
+# ---------------- áudio: ruído da academia bem reduzido e baixo, batida por cima, efeitos discretos ----------------
 SFX = "/home/user/app/video/public/sfx"
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", SRC, "-i", TXT, "-i", f"{SFX}/pop.wav", "-i", f"{SFX}/tick.wav", "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-                "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "8000k", "-bufsize", "16000k", "-pix_fmt", "yuv420p",
-                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-                "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", SAIDA], check=True)
+subprocess.run(["python3", "-I", O + "/batida.py", O + "/batida.wav", str(D), str(SERIE_FIM)], check=True)
+ef = [("whoosh", 0.0, 0.30)] + [("pop", x, 0.30) for x in ITENS_T] + [("whoosh", x - 0.05, 0.18) for x in ITENS_T] + \
+     [("pop", FRASE_T, 0.30), ("pop", SERIE_FIM, 0.30), ("tick", CLIQUE, 0.55)]
+ins = ["-i", SRC, "-i", VID, "-i", O + "/batida.wav"]
+fc = f"[0:a]atrim=0:{D},asetpts=PTS-STARTPTS,highpass=f=120,lowpass=f=9000,afftdn=nr=24:nf=-35:tn=1,afftdn=nr=10:nf=-45,volume=0.35[g];" \
+     "[2:a]volume=0.55[m];"
+mix = "[g][m]"
+for k, (nome, t, g) in enumerate(ef):
+    ins += ["-i", f"{SFX}/{nome}.wav"]; ms = int(max(t, 0) * 1000)
+    fc += f"[{3 + k}:a]volume={g},adelay={ms}|{ms}[e{k}];"; mix += f"[e{k}]"
+fc += mix + f"amix=inputs={2 + len(ef)}:normalize=0:duration=longest,atrim=0:{D},loudnorm=I=-14:TP=-1.5:LRA=9," \
+      f"afade=t=out:st={D - 0.5:.2f}:d=0.5[a]"
+subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fc, "-map", "1:v", "-map", "[a]", "-c:v", "copy",
+                "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", SAIDA], check=True)
 print("ok", D)
