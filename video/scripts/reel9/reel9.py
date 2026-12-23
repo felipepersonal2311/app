@@ -211,13 +211,14 @@ enc.stdin.close(); enc.wait()
 
 # ---------------- áudio: ruído da academia bem reduzido e baixo, batida por cima, efeitos discretos ----------------
 SFX = "/home/user/app/video/public/sfx"
-MUSICA = False   # v5: sem música de fundo, só ruído reduzido + efeitos (mesmos níveis da v4)
+MUSICA = False   # sem música de fundo (Felipe põe música em alta no Instagram)
+SO_EFEITOS = True   # v6: áudio original mudo; só os efeitos
 if MUSICA: subprocess.run(["python3", "-I", O + "/batida.py", O + "/batida.wav", str(D), str(SERIE_FIM)], check=True)
 ef = [("whoosh", 0.0, 0.30)] + [("pop", x, 0.30) for x in ITENS_T] + [("whoosh", x - 0.05, 0.18) for x in ITENS_T] + \
      [("pop", FRASE_T, 0.30), ("pop", SERIE_FIM, 0.30), ("tick", CLIQUE, 0.55)]
 ins = ["-i", SRC, "-i", VID, "-i", O + "/batida.wav" if MUSICA else "anullsrc=r=44100:cl=stereo:d=1"]
 if not MUSICA: ins[4:4] = ["-f", "lavfi"]
-fc = f"[0:a]atrim=0:{D},asetpts=PTS-STARTPTS,highpass=f=120,lowpass=f=9000,afftdn=nr=24:nf=-35:tn=1,afftdn=nr=10:nf=-45,volume=0.35[g];" \
+fc = f"[0:a]atrim=0:{D},asetpts=PTS-STARTPTS,highpass=f=120,lowpass=f=9000,afftdn=nr=24:nf=-35:tn=1,afftdn=nr=10:nf=-45,volume=" + ("0" if SO_EFEITOS else "0.35") + "[g];" \
      ("[2:a]volume=0.55[m];" if MUSICA else "[2:a]volume=0[m];")
 mix = "[g][m]"
 for k, (nome, t, g) in enumerate(ef):
