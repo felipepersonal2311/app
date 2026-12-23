@@ -8,54 +8,62 @@ QUADROS = [float(x) for x in sys.argv[sys.argv.index("--quadro") + 1:]] if "--qu
 FPS, W, H = 30, 1080, 1920
 INI, FIM = 0.0, 20.8          # corta só o fim morto (larga a anilha e levanta)
 D = FIM - INI
-DESC = 80                     # desce o vídeo 80 px para o título não encostar na anilha no topo do movimento
+DESC = 100                     # desce o vídeo 100 px para o título não encostar na anilha no topo do movimento
 ITENS_T = [1.4, 4.53, 7.33, 10.23]   # topos de repetição
 FRASE_T = 13.93
 
-MONT = ImageFont.truetype(O + "/Montserrat-800.woff", 10).path
-def f(n): return ImageFont.truetype(MONT, n)
+ANTON = O + "/Anton.ttf"
+def f(n): return ImageFont.truetype(ANTON, n)
 BRANCO, AMARELO, PRETO = (255, 255, 255, 255), (255, 212, 0, 255), (0, 0, 0, 255)
 def ease(x): x = min(max(x, 0), 1); return 1 - (1 - x) ** 3
 def ease_back(x): x = min(max(x, 0), 1); c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
+def texto(txt, tam, cor, stroke=None):
+    """padrão dos Reels: Anton, contorno preto e sombra leve. A caixa útil é a altura das maiúsculas;
+    acentos e Ç ficam na margem m, assim as linhas ficam com espaçamento igual."""
+    ft = f(tam); stroke = stroke or max(4, tam // 14)
+    ct, cb = ft.getbbox("H")[1], ft.getbbox("H")[3]; m = int(0.42 * tam)
+    w = int(ft.getlength(txt)) + 2 * stroke
+    im = Image.new("RGBA", (w + 2 * m, cb - ct + 2 * stroke + 2 * m), (0, 0, 0, 0))
+    org = (m + stroke, m + stroke - ct)
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((org[0] + 3, org[1] + 5), txt, font=ft, fill=(0, 0, 0, 160), stroke_width=stroke, stroke_fill=(0, 0, 0, 160))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6)))
+    ImageDraw.Draw(im).text(org, txt, font=ft, fill=cor, stroke_width=stroke, stroke_fill=PRETO)
+    return im, m, cb - ct + 2 * stroke
+def bloco(ls, maxw=800, centro=True, entre=0.24):
+    linhas = [(texto(t, s, c), s) for t, c, s in ls]
+    m0 = max(x[0][1] for x in linhas)
+    Wd = max(x[0][0].width for x in linhas)
+    ys, y = [], m0
+    for k, ((im, m, ch), s) in enumerate(linhas):
+        ys.append(y); y += ch + (int(entre * s) if k < len(linhas) - 1 else 0)
+    Hd = y + m0
+    out = Image.new("RGBA", (Wd, Hd), (0, 0, 0, 0))
+    for ((im, m, ch), s), yy in zip(linhas, ys):
+        x = ((Wd - im.width) // 2) if centro else 0
+        tmp = Image.new("RGBA", out.size, (0, 0, 0, 0)); tmp.paste(im, (x, yy - m)); out.alpha_composite(tmp)
+    k = min(1, maxw / out.width)
+    return out.resize((int(out.width * k), int(out.height * k)), Image.LANCZOS) if k < 1 else out
 
-def caixa(linhas, tam, cor=BRANCO, pad=(30, 18), destaque=None, alinhar="c", gap=10, raio=22):
-    """linhas de texto sobre caixa escura translúcida"""
-    ft = f(tam); asc, desc = ft.getmetrics(); lh = asc + desc
-    larg = max(ft.getlength(l) for l in linhas)
-    w = int(larg + 2 * pad[0]); h = int(len(linhas) * lh + (len(linhas) - 1) * gap + 2 * pad[1])
-    im = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
-    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((20, 24, w + 20, h + 24), raio, fill=(0, 0, 0, 110))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)))
-    d = ImageDraw.Draw(im); d.rounded_rectangle((20, 20, w + 20, h + 20), raio, fill=(12, 12, 14, 185))
-    y = 20 + pad[1]
-    for i, l in enumerate(linhas):
-        x = 20 + pad[0] + ((larg - ft.getlength(l)) / 2 if alinhar == "c" else 0)
-        d.text((x, y + asc), l, font=ft, fill=(destaque if destaque and i == destaque[0] else cor), anchor="ls")
-        y += lh + gap
+TITULO = bloco([("4 REQUISITOS PARA UM", BRANCO, 78), ("ABDÔMEN FORTE E DEFINIDO", AMARELO, 78)])
+def item(n, l1, l2, cor=BRANCO):
+    num = Image.new("RGBA", (72, 72), (0, 0, 0, 0)); d = ImageDraw.Draw(num)
+    d.ellipse((4, 4, 68, 68), fill=AMARELO, outline=PRETO, width=4)
+    d.text((36, 37), str(n), font=f(40), fill=PRETO, anchor="mm")
+    txt = bloco([(l1, cor, 46), (l2, cor, 46)], centro=False, entre=0.14)
+    im = Image.new("RGBA", (num.width + 10 + txt.width, max(num.height, txt.height)), (0, 0, 0, 0))
+    im.alpha_composite(num, (0, (im.height - num.height) // 2)); im.alpha_composite(txt, (num.width + 10, (im.height - txt.height) // 2))
     return im
+ROT = [("TENSÃO", "MECÂNICA"), ("TEMPO SOB", "TENSÃO"), ("INTERVALO", "ADEQUADO"), ("SÉRIES PERTO", "DA FALHA")]
+ITENS = [item(k + 1, *r) for k, r in enumerate(ROT)]
+ITENS_AM = [item(k + 1, *r, cor=AMARELO) for k, r in enumerate(ROT)]   # item da vez em amarelo
+FRASE = bloco([("EXERCÍCIOS ABDOMINAIS PRECISAM DOS", BRANCO, 48), ("MESMOS REQUISITOS", AMARELO, 54),
+               ("QUE OUTROS MÚSCULOS PARA EVOLUÍREM.", BRANCO, 48)], entre=0.2)
 
-TITULO = caixa(["4 requisitos para um", "abdômen forte e definido"], 54, gap=6)
-def item(n, l1, l2):
-    ft = f(40); asc, desc = ft.getmetrics(); lh = asc + desc
-    larg = max(ft.getlength(l1), ft.getlength(l2)); R = 30
-    w = int(larg + 2 * R + 24 + 44); h = int(2 * lh + 4 + 28)
-    im = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0))
-    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((20, 24, w + 20, h + 24), 20, fill=(0, 0, 0, 110))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)))
-    d = ImageDraw.Draw(im); d.rounded_rectangle((20, 20, w + 20, h + 20), 20, fill=(12, 12, 14, 185))
-    cx, cy = 20 + 18 + R, 20 + h / 2
-    d.ellipse((cx - R, cy - R, cx + R, cy + R), fill=AMARELO)
-    d.text((cx, cy + 1), str(n), font=f(36), fill=PRETO, anchor="mm")
-    x = cx + R + 22; y = 20 + 14
-    d.text((x, y + asc), l1, font=ft, fill=BRANCO, anchor="ls"); d.text((x, y + lh + 4 + asc), l2, font=ft, fill=BRANCO, anchor="ls")
-    return im
-ITENS = [item(1, "Tensão", "mecânica"), item(2, "Tempo sob", "tensão"), item(3, "Intervalo", "adequado"), item(4, "Séries perto", "da falha")]
-FRASE = caixa(["Exercícios abdominais precisam dos", "mesmos requisitos que outros", "músculos para evoluírem."], 40, gap=6)
-
-TIT_Y = 285 + TITULO.height / 2 - 20                 # topo da caixa em y≈285
-COL_X = 940 - max(i.width for i in ITENS) / 2 + 20   # coluna da direita, borda em x≈940
-ITEM_Y0, ITEM_DY = 505, 118
-FRASE_Y = 1550 - FRASE.height / 2 + 20               # base da caixa em y≈1550
+TIT_Y = 285 + TITULO.height / 2 - 14                 # topo do título em y≈285
+COL_X = 600                                          # coluna da direita, todos alinhados pela esquerda
+ITEM_Y0, ITEM_DY = 552, 122
+FRASE_Y = 1550 - FRASE.height / 2 + 14               # base da frase em y≈1550
 
 def cola(fr, im, cx, cy, s=1.0, a=1.0):
     if a <= 0.01: return
@@ -65,10 +73,13 @@ def cola(fr, im, cx, cy, s=1.0, a=1.0):
 def quadro(t):
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     cola(fr, TITULO, W / 2, TIT_Y, 0.9 + 0.1 * ease_back(t / 0.35) if t < 0.35 else 1.0, 1.0)   # visível já no 1º quadro
-    for k, (ti, im) in enumerate(zip(ITENS_T, ITENS)):
+    for k, ti in enumerate(ITENS_T):
         if t >= ti:
+            atual = k == sum(1 for x in ITENS_T if t >= x) - 1 and t < FRASE_T
+            im = ITENS_AM[k] if atual else ITENS[k]
             p = (t - ti) / 0.35
-            cola(fr, im, COL_X + 160 * (1 - ease(p)), ITEM_Y0 + k * ITEM_DY, 0.85 + 0.15 * ease_back(p), ease(p * 1.6))
+            s = 0.7 + 0.3 * ease_back(p); im2 = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
+            cola(fr, im2, COL_X + im2.width / 2 + 120 * (1 - ease(p)), ITEM_Y0 + k * ITEM_DY, 1.0, ease(p * 1.6))
     if t >= FRASE_T:
         p = (t - FRASE_T) / 0.4
         cola(fr, FRASE, W / 2, FRASE_Y + 80 * (1 - ease(p)), 0.92 + 0.08 * ease_back(p), ease(p * 1.5))
