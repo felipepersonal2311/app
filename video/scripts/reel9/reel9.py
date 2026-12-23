@@ -211,17 +211,19 @@ enc.stdin.close(); enc.wait()
 
 # ---------------- áudio: ruído da academia bem reduzido e baixo, batida por cima, efeitos discretos ----------------
 SFX = "/home/user/app/video/public/sfx"
-subprocess.run(["python3", "-I", O + "/batida.py", O + "/batida.wav", str(D), str(SERIE_FIM)], check=True)
+MUSICA = False   # v5: sem música de fundo, só ruído reduzido + efeitos (mesmos níveis da v4)
+if MUSICA: subprocess.run(["python3", "-I", O + "/batida.py", O + "/batida.wav", str(D), str(SERIE_FIM)], check=True)
 ef = [("whoosh", 0.0, 0.30)] + [("pop", x, 0.30) for x in ITENS_T] + [("whoosh", x - 0.05, 0.18) for x in ITENS_T] + \
      [("pop", FRASE_T, 0.30), ("pop", SERIE_FIM, 0.30), ("tick", CLIQUE, 0.55)]
-ins = ["-i", SRC, "-i", VID, "-i", O + "/batida.wav"]
+ins = ["-i", SRC, "-i", VID, "-i", O + "/batida.wav" if MUSICA else "anullsrc=r=44100:cl=stereo:d=1"]
+if not MUSICA: ins[4:4] = ["-f", "lavfi"]
 fc = f"[0:a]atrim=0:{D},asetpts=PTS-STARTPTS,highpass=f=120,lowpass=f=9000,afftdn=nr=24:nf=-35:tn=1,afftdn=nr=10:nf=-45,volume=0.35[g];" \
-     "[2:a]volume=0.55[m];"
+     ("[2:a]volume=0.55[m];" if MUSICA else "[2:a]volume=0[m];")
 mix = "[g][m]"
 for k, (nome, t, g) in enumerate(ef):
     ins += ["-i", f"{SFX}/{nome}.wav"]; ms = int(max(t, 0) * 1000)
     fc += f"[{3 + k}:a]volume={g},adelay={ms}|{ms}[e{k}];"; mix += f"[e{k}]"
-fc += mix + f"amix=inputs={2 + len(ef)}:normalize=0:duration=longest,atrim=0:{D},loudnorm=I=-14:TP=-1.5:LRA=9," \
+fc += mix + f"amix=inputs={2 + len(ef)}:normalize=0:duration=longest,atrim=0:{D}," + ("loudnorm=I=-14:TP=-1.5:LRA=9," if MUSICA else "volume=6.3dB,alimiter=limit=0.84,") + f"" \
       f"afade=t=out:st={D - 0.5:.2f}:d=0.5[a]"
 subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fc, "-map", "1:v", "-map", "[a]", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", SAIDA], check=True)
