@@ -203,7 +203,7 @@ SFX = "/home/user/app/video/public/sfx"
 ef = [("whoosh", a - 0.08, 0.10) for a, _, _, _ in PALAVRAS] + [("pop", a, 0.10) for a, _, _, _ in PALAVRAS] + \
      [("whoosh", CHEIA - 0.1, 0.10), ("whoosh", CTA_T - 0.08, 0.12), ("ding1", METODO_T, 0.14)]
 ins = ["-i", CUT, "-i", VID]; mix = "[voz]"
-fc = "[0:a]highpass=f=75,afftdn=nr=10:nf=-44:tn=1,loudnorm=I=-14.5:TP=-2:LRA=7[voz];"
+fc = f"[0:a]highpass=f=75,afftdn=nr=10:nf=-44:tn=1,loudnorm=I=-14.5:TP=-2:LRA=7,aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{D:.3f}[voz];"
 for k, (nome, t, g) in enumerate(ef):
     ins += ["-i", f"{SFX}/{nome}.wav"]; ms = int(max(t, 0) * 1000)
     fc += f"[{2 + k}:a]aresample=48000,aformat=channel_layouts=stereo,volume={g},adelay={ms}|{ms}[e{k}];"; mix += f"[e{k}]"
