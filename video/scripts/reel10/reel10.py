@@ -67,7 +67,7 @@ def cola(fr, im, cx, cy, s=1.0, a=1.0):
 def entra(fr, im, t, ini, fim, cx, cy, sai=0.12):
     if not (ini <= t < fim): return
     p = (t - ini) / 0.3
-    s = (0.6 + 0.4 * ease_back(p)) * (1 + 0.012 * math.sin((t - ini) * 5))
+    s = 0.6 + 0.4 * ease_back(p)
     cola(fr, im, cx, cy, s, min(ease(p * 1.6), (fim - t) / sai))
 
 DIV_Y = 1262          # divisão da tela dividida (onde fica a legenda)
@@ -128,18 +128,20 @@ def legenda(fr, t):
 # ---------------- zoom por frase ----------------
 # tela dividida: âncora na divisão (fonte 360,850 -> saída 540,1275), zoom leve para não cortar o material de cima
 # tela cheia: rosto (fonte 380,620) vai para (540,860); zoom mínimo 1.08 para cobrir a tela
-TROCAS = sorted(set([g[0]["i"] for g in grupos if g[0]["i"] < CTA_T - 0.3] + [a for a, _, _, _ in PALAVRAS] + [0.0, CHEIA]))
-NIV_DIV, NIV_CHEIA = [1.0, 1.04, 1.075], [1.08, 1.20, 1.32]
+# v2: sem tremor — nada de zoom a cada frase, soco ou deriva. Tela dividida parada (1.0).
+# Tela cheia: o enquadramento só muda nos textos-chave, com transição suave de 0,6 s, e fica parado entre eles.
+PASSOS = [(CHEIA, 1.10), (M(61.22), 1.22), (M(64.0), 1.10), (M(69.35), 1.22), (M(72.40), 1.12)]
 def zoom(t):
-    if t >= CTA_T - 4.9:                                  # CTA: zoom gradual, mais forte em "comenta MÉTODO"
-        t0 = CTA_T - 4.9
-        if t < METODO_T: return 1.12 + 0.16 * ease((t - t0) / (METODO_T - t0)) if t < CTA_T else 1.28 + 0.06 * ease((t - CTA_T) / 0.5)
-        return 1.34 + 0.16 * ease((t - METODO_T) / 0.25) + 0.02 * (t - METODO_T)
-    k = max(i for i, c in enumerate(TROCAS) if c <= t + 1e-6); c = TROCAS[k]
-    niv = NIV_DIV if c < CHEIA else NIV_CHEIA
-    alvo = niv[k % 3] if not (k and TROCAS[k - 1] < CHEIA <= c) else niv[1]
-    soco = 0.035 * (1 - ease((t - c) / 0.2)) if t - c < 0.2 else 0
-    return alvo + soco + 0.012 * (t - c)
+    if t < CHEIA: return 1.0
+    if t >= CTA_T - 4.9:                                  # CTA: aproximação lenta e contínua, um pouco mais em "MÉTODO"
+        t0 = CTA_T - 4.9; u = (t - t0) / (D - t0); u = u * u * (3 - 2 * u)
+        return 1.12 + 0.18 * u + 0.06 * (0.5 - 0.5 * math.cos(math.pi * min(max((t - METODO_T) / 0.8, 0), 1)))
+    z = PASSOS[0][1]
+    for k in range(1, len(PASSOS)):
+        c, alvo = PASSOS[k]
+        if t >= c:
+            u = min(max((t - c) / 0.6, 0), 1); u = u * u * (3 - 2 * u); z = z + (alvo - z) * u
+    return z
 def matriz(t):
     z = zoom(t); k = 1.5 * z
     if t < CHEIA: P, A = (360, 850), (540, 1275)
@@ -153,7 +155,6 @@ def sobrepor(t):
         if a <= t < b: entra(fr, im, t, a, b, W / 2, y); ativo = True
     if t >= CTA_T:
         p = (t - CTA_T) / 0.3; s = (0.6 + 0.4 * ease_back(p))
-        if METODO_T <= t < METODO_T + 0.2: s *= 1 + 0.08 * math.sin(math.pi * (t - METODO_T) / 0.2)
         cola(fr, CTA, W / 2, BAIXO_Y, s, ease(p * 1.6)); ativo = True
     if not ativo: legenda(fr, t)
     return fr
