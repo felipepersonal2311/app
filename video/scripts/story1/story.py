@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 O, SRC, SAIDA = sys.argv[1:4]
 QUADROS = [float(x) for x in sys.argv[sys.argv.index("--quadro") + 1:]] if "--quadro" in sys.argv else None
 W, H, FPS = 1080, 1920, 30
+SEM_TEXTO = True   # v2: sem nenhum texto na tela (pedido do Felipe)
 raw = subprocess.run(["ffmpeg", "-v", "error", "-i", SRC, "-vf", "scale=in_color_matrix=bt709:in_range=pc:flags=accurate_rnd+full_chroma_int",
                       "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
 F = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3); N = len(F)
@@ -58,6 +59,7 @@ def cola(fr, im, cx, cy, s=1.0, a=1.0):
     fr.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
 def textos(t):
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if SEM_TEXTO: return fr
     if t < T_ENC:
         p = (t - 0.1) / 0.35; q = (T_ENC - t) / 0.2
         cola(fr, HORA, W / 2, TY, 0.6 + 0.4 * ease_back(p), min(ease(p * 1.6), ease(q)))
@@ -86,7 +88,7 @@ enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_f
 for i in range(len(SEQ)): enc.stdin.write(quadro(i).tobytes())
 enc.stdin.close(); enc.wait()
 SFX = "/home/user/app/video/public/sfx"
-ef = [("whoosh", p, 0.35) for p in PASSES] + [("pop", 0.1, 0.4), ("thump", T_FIM_BUM - 0.05, 0.6), ("ding1", T_ENC, 0.45)]
+ef = [("whoosh", p, 0.35) for p in PASSES] + [("thump", T_FIM_BUM - 0.05, 0.6)] + ([] if SEM_TEXTO else [("ding1", T_ENC, 0.45)]) + []
 ins = ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={D:.3f}", "-i", VID]; fc = ""; mix = "[0:a]"
 for k, (n, t, g) in enumerate(ef):
     ins += ["-i", f"{SFX}/{n}.wav"]; ms = int(t * 1000)
